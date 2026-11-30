@@ -8,7 +8,7 @@
 :root{
   --bg:#F1F4F0; --panel:#FFFFFF; --line:#DCE3DA; --fg:#16201A; --muted:#5E6B62;
   --acc:#146C43; --on-acc:#FFFFFF;
-  --ok:#1E9E5A; --on-ok:#FFFFFF; --dup:#F2B705; --on-dup:#2B1D00; --err:#D93B30; --on-err:#FFFFFF;
+  --ok:#1E9E5A; --on-ok:#FFFFFF; --big:#2B5FA8; --on-big:#FFFFFF; --dup:#F2B705; --on-dup:#2B1D00; --err:#D93B30; --on-err:#FFFFFF;
   --f-num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif; --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
 }
@@ -33,7 +33,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:15px
 .live{position:absolute;left:10px;top:10px;font-size:12px;font-weight:700;background:var(--acc);color:var(--on-acc);padding:3px 10px;border-radius:999px}
 .camtxt{color:var(--muted);font-size:14px;text-align:center;padding:16px;max-width:300px}
 .camtxt button{margin-top:10px}
-.res{flex:1 1 auto;min-height:210px;border-radius:20px;padding:12px;text-align:center;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.res{position:relative;flex:1 1 auto;min-height:210px;border-radius:20px;padding:12px;text-align:center;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
 .res .rot{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
 .res .num{font-family:var(--f-num);font-weight:700;font-size:clamp(96px,30vw,150px);line-height:.9;font-variant-numeric:tabular-nums}
 .res .cod{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
@@ -44,11 +44,24 @@ body{background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:15px
 .res.err{background:var(--err);color:var(--on-err);border-color:var(--err)}
 .res.err .num{font-size:44px;line-height:1.05}
 .res.vazio{color:var(--muted)}
+/* 30/11: pacote grande — chave no canto esquerdo do número verde; ligado = fundo azul + selo */
+.res.grande{background:var(--big);color:var(--on-big);border-color:var(--big)}
+.chave{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:inherit;border-radius:999px;padding:4px 9px 4px 4px;font:600 12px var(--f-ui);cursor:pointer}
+.chave i{width:30px;height:18px;border-radius:999px;background:rgba(0,0,0,.25);position:relative;transition:background .2s}
+.chave i:after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .2s}
+.chave[aria-pressed="true"] i{background:rgba(255,255,255,.55)}
+.chave[aria-pressed="true"] i:after{left:14px}
+.chave:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.selo{position:absolute;right:10px;top:10px;background:#fff;color:var(--big);font:700 11px var(--f-ui);letter-spacing:.08em;padding:3px 8px;border-radius:999px}
+.b.big{border-color:var(--big);color:var(--big)}
+.item.gr .s{color:var(--big)}
+.item.gr{border-left:0}
+.item.gr button{background:var(--bg);color:var(--fg);border:1px solid var(--line)}
 .hist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .hist div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 4px;text-align:center;font-size:12px;color:var(--muted);border-bottom-width:4px}
 .hist div b{display:block;font-family:var(--f-num);font-size:24px;color:var(--fg);line-height:1.1}
 .hist div.ok{border-bottom-color:var(--ok)} .hist div.dup{border-bottom-color:var(--dup)} .hist div.err{border-bottom-color:var(--err)}
-.doca{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.doca{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .b{font:700 16px var(--f-ui);padding:15px 10px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;width:100%}
 .b.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .b.perigo{color:var(--err);background:transparent;border:0}
@@ -90,7 +103,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
 .vel output{font-family:var(--f-num);font-weight:700;font-size:20px}
 .vel input{width:100%;accent-color:var(--acc)}
 .cresce{flex:1}
-@media (prefers-reduced-motion:reduce){.barra i,.sw,.sw:after{transition:none}.b:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.barra i,.sw,.sw:after,.chave i,.chave i:after{transition:none}.b:active{transform:none}}
 #festa{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(10,14,30,.55);cursor:pointer}
 #festa canvas{position:absolute;inset:0;width:100%;height:100%}
 #festa .msg{position:relative;text-align:center;color:#fff;font-family:var(--f-ui);text-shadow:0 2px 12px rgba(0,0,0,.6);animation:pula .9s ease-out both}
@@ -128,6 +141,8 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
     <div class="camtxt" id="camTxt">Câmera desligada.<br><button class="b pri" id="btnCam" style="width:auto;padding:10px 18px">Ligar câmera</button></div>
   </div>
   <div id="res" class="res vazio" aria-live="polite">
+    <button class="chave" id="chave" aria-pressed="false" aria-label="Marcar como pacote grande" hidden><i></i>Grande</button>
+    <span class="selo" id="selo" hidden>GRANDE</span>
     <div class="rot" id="rRot">Sequência</div>
     <div class="num" id="rNum">–</div>
     <div class="cod" id="rCod">Aponte para a etiqueta</div>
@@ -141,7 +156,8 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
   </div>
   <div class="doca">
     <button class="b" data-ir="faltam" id="btnFaltam">Faltam 0</button>
-    <button class="b pri" id="btnDigitar">Digitar código</button>
+    <button class="b big" data-ir="grandes" id="btnGrandes">Grandes 0</button>
+    <button class="b pri" id="btnDigitar">Digitar</button>
   </div>
 </section>
 
@@ -154,6 +170,12 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
   <div class="lista" id="lista"></div>
   <button class="b pri" id="btnCopiar2">Copiar contagem pro Hub</button>
   <input type="text" id="txtCont2" readonly hidden aria-label="Contagem">
+</section>
+
+<section class="tela" id="t-grandes" hidden>
+  <div class="topo"><button class="voltar" data-ir="bipar" aria-label="Voltar">←</button><h1 id="grTit">Grandes</h1><button class="ico" data-ir="ajustes" aria-label="Ajustes"><svg><use href="#eng"/></svg></button></div>
+  <div class="lista" id="listaGr"></div>
+  <div class="aviso" style="text-align:center">Sempre em ordem crescente. Ligue a chave "Grande" no número verde ao bipar.</div>
 </section>
 
 <section class="tela" id="t-ajustes" hidden>
@@ -230,10 +252,11 @@ function codigoLido(txt) {
 
 const $ = id => document.getElementById(id);
 const LS = 'bipador_v1';
-let S = { rota: null, bip: {} };
+let S = { rota: null, bip: {}, gr: {} };
 let cfg = { vel: 1.45, voz: true, vib: true };
 let hist = [];                                   // últimos lidos: {seq, tipo, ts}
 try { const v = JSON.parse(localStorage.getItem(LS) || 'null'); if (v && v.rota) S = v; } catch (e) {}
+S.gr = S.gr || {};   // 30/11: pacotes grandes {id: hora}
 try { const c = JSON.parse(localStorage.getItem(LS + '_cfg') || 'null'); if (c) cfg = Object.assign(cfg, c); } catch (e) {}
 
 const idDe = p => p.cod || ('P' + p.seq + ':' + p.end.slice(0, 30));
@@ -251,7 +274,7 @@ function salvar() {
 async function sync() {
   if (!dbRef || gravando || !pendente) return;
   gravando = true; pendente = false;
-  try { await dbRef.set({ rota: S.rota, bip: S.bip, total: S.rota ? S.rota.pacotes.length : 0, bipados: contar(), atualizado: new Date().toISOString() }); }
+  try { await dbRef.set({ rota: S.rota, bip: S.bip, gr: S.gr, total: S.rota ? S.rota.pacotes.length : 0, bipados: contar(), atualizado: new Date().toISOString() }); }
   catch (e) { pendente = true; }
   gravando = false;
   if (pendente) salvar.t = setTimeout(sync, 2000);
@@ -263,7 +286,7 @@ async function sync() {
     dbRef = db.doc('bipagens/atual');
     if (!S.rota) {
       const snap = await dbRef.get(); const d = snap.exists && snap.data();
-      if (d && d.rota) { S = { rota: d.rota, bip: d.bip || {} }; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} indexar(); render(); }
+      if (d && d.rota) { S = { rota: d.rota, bip: d.bip || {}, gr: d.gr || {} }; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} indexar(); render(); }
     }
   } catch (e) {}
 })();
@@ -381,8 +404,20 @@ function falar(t) {
 
 /* ---------- bipar ---------- */
 function contar() { return S.rota ? S.rota.pacotes.filter(p => S.bip[idDe(p)]).length : 0; }
-function mostrar(tipo, rot, num, cod, msg, end) {
-  $('res').className = 'res ' + tipo;
+let atual = null;   // 30/11: pacote mostrado no número verde (para a chave Grande)
+function pintaChave() {
+  const on = !!(atual && S.gr[idDe(atual)]);
+  $('chave').hidden = !atual; $('chave').setAttribute('aria-pressed', on); $('selo').hidden = !on;
+  $('res').classList.toggle('grande', on);
+}
+$('chave').onclick = () => {
+  if (!atual) return; const id = idDe(atual);
+  if (S.gr[id]) delete S.gr[id]; else S.gr[id] = Date.now();
+  salvar(); pintaChave(); render();
+};
+function mostrar(tipo, rot, num, cod, msg, end, p) {
+  atual = tipo === 'ok' && p ? p : null;
+  $('res').className = 'res ' + tipo; pintaChave();
   $('rRot').textContent = rot; $('rNum').textContent = num; $('rCod').textContent = cod; $('rMsg').textContent = msg; $('rEnd').textContent = end || '';
 }
 function naParada(p) {
@@ -409,14 +444,14 @@ function processar(txt, origem) {
   const id = idDe(p), extra = () => naParada(p) ? ' · ' + naParada(p) : '';
   if (S.bip[id]) { mostrar('dup', 'Sequência', String(p.seq), cod + extra(), 'Pacote já bipado', p.end); bipe('dup'); falar('já bipado, ' + p.seq); anotar(p.seq, 'dup'); return; }
   S.bip[id] = Date.now(); salvar();
-  mostrar('ok', 'Sequência', String(p.seq), cod + extra(), origem === 'manual' ? 'Confirmado na mão' : '', p.end);
+  mostrar('ok', 'Sequência', String(p.seq), cod + extra(), origem === 'manual' ? 'Confirmado na mão' : '', p.end, p);
   bipe('ok'); falar(String(p.seq)); anotar(p.seq, 'ok'); render();
   if (contar() === S.rota.pacotes.length) setTimeout(() => { mostrar('ok', 'Tudo bipado', String(contar()), 'de ' + S.rota.pacotes.length + ' pacotes', 'Copie a contagem em Faltam', ''); festa(contar()); setTimeout(() => falar('tudo bipado! parabéns'), 1900); }, 1200);
 }
 
 /* ---------- digitar código / leitor em modo teclado ---------- */
 const cod = $('cod');
-$('btnDigitar').onclick = () => { const d = $('digitar'); d.hidden = !d.hidden; $('btnDigitar').textContent = d.hidden ? 'Digitar código' : 'Fechar'; if (!d.hidden) cod.focus(); };
+$('btnDigitar').onclick = () => { const d = $('digitar'); d.hidden = !d.hidden; $('btnDigitar').textContent = d.hidden ? 'Digitar' : 'Fechar'; if (!d.hidden) cod.focus(); };
 function enviarCod() { const v = cod.value; cod.value = ''; if (v.trim()) processar(v, 'teclado'); cod.focus(); }
 $('btnOk').onclick = enviarCod;
 cod.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); enviarCod(); } });
@@ -523,7 +558,7 @@ $('btnCopiar2').onclick = () => copiar($('btnCopiar2'), $('txtCont2'));
 $('btnZerar').onclick = () => {
   const b = $('btnZerar');
   if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Toque de novo para zerar'; setTimeout(() => { b.dataset.conf = ''; b.textContent = 'Zerar bipagem'; }, 4000); return; }
-  S.bip = {}; hist = []; salvar(); render(); pintaHist(); b.dataset.conf = ''; b.textContent = 'Zerar bipagem';
+  S.bip = {}; S.gr = {}; hist = []; salvar(); render(); pintaHist(); b.dataset.conf = ''; b.textContent = 'Zerar bipagem';
   mostrar('vazio', 'Sequência', '–', 'Bipagem zerada', '', '');
 };
 
@@ -547,13 +582,29 @@ function lista() {
     btn.onclick = () => {
       if (feito) { delete S.bip[idDe(p)]; salvar(); render(); }
       else if (p.cod) processar(p.cod, 'manual');
-      else { S.bip[idDe(p)] = Date.now(); salvar(); mostrar('ok', 'Sequência', String(p.seq), '', 'Confirmado na mão', p.end); bipe('ok'); falar(String(p.seq)); anotar(p.seq, 'ok'); render(); }
+      else { S.bip[idDe(p)] = Date.now(); salvar(); mostrar('ok', 'Sequência', String(p.seq), '', 'Confirmado na mão', p.end, p); bipe('ok'); falar(String(p.seq)); anotar(p.seq, 'ok'); render(); }
       $('busca').value = ''; lista(); $('busca').focus();
     };
     d.append(s, t, btn); L.append(d);
   }
 }
 $('busca').addEventListener('input', lista);
+/* ---------- grandes (30/11) ---------- */
+function grandes() { return S.rota ? S.rota.pacotes.filter(p => S.gr[idDe(p)]).sort((a, c) => a.seq - c.seq) : []; }
+function listaGr() {
+  const L = $('listaGr'); L.textContent = '';
+  const ps = grandes();
+  if (!ps.length) { const d = document.createElement('div'); d.className = 'vazia'; d.textContent = 'Nenhum pacote grande marcado.'; L.append(d); return; }
+  for (const p of ps) {
+    const d = document.createElement('div'); d.className = 'item gr';
+    const s = document.createElement('div'); s.className = 's'; s.textContent = p.seq;
+    const t = document.createElement('div'); t.className = 't'; t.append(p.end);
+    const sm = document.createElement('small'); sm.textContent = p.cod || 'sem código no PDF'; t.append(sm);
+    const btn = document.createElement('button'); btn.textContent = 'Tirar';
+    btn.onclick = () => { delete S.gr[idDe(p)]; salvar(); pintaChave(); render(); listaGr(); };
+    d.append(s, t, btn); L.append(d);
+  }
+}
 
 /* ---------- PDF ---------- */
 $('btnPdf').onclick = () => { destravarSom(); $('pdf').click(); };
@@ -567,7 +618,7 @@ $('pdf').onchange = async e => {
     const pacotes = rotaDoPdf(pags);
     if (!pacotes.length) throw new Error('vazio');
     const nome = f.name.replace(/\.pdf$/i, ''), mesma = S.rota && S.rota.nome === nome;
-    S = { rota: { nome, data: new Date().toISOString().slice(0, 10), pacotes }, bip: mesma ? S.bip : {} };
+    S = { rota: { nome, data: new Date().toISOString().slice(0, 10), pacotes }, bip: mesma ? S.bip : {}, gr: mesma ? (S.gr || {}) : {} };
     hist = []; indexar(); salvar(); render(); pintaHist();
     const semCod = pacotes.filter(p => !p.cod).length;
     mostrar('vazio', 'Sequência', '–', 'Rota carregada: ' + pacotes.length + ' pacotes', semCod ? semCod + ' sem código no PDF: marque esses em Faltam.' : 'Aponte para a etiqueta', '');
@@ -581,9 +632,10 @@ $('btnContinuar').onclick = () => { destravarSom(); tela('bipar'); ligarCam(); }
 let telaAtual = 'inicio', antesAjustes = 'bipar';
 function tela(n) {
   if (n === 'ajustes' && telaAtual !== 'ajustes') antesAjustes = telaAtual;
-  if ((n === 'bipar' || n === 'faltam') && !S.rota) n = 'inicio';
+  if ((n === 'bipar' || n === 'faltam' || n === 'grandes') && !S.rota) n = 'inicio';
   telaAtual = n;
-  ['inicio', 'bipar', 'faltam', 'ajustes'].forEach(x => $('t-' + x).hidden = x !== n);
+  ['inicio', 'bipar', 'faltam', 'grandes', 'ajustes'].forEach(x => $('t-' + x).hidden = x !== n);
+  if (n === 'grandes') listaGr();
   if (n === 'faltam') { $('busca').value = ''; lista(); setTimeout(() => $('busca').focus(), 50); }
   window.scrollTo(0, 0);
 }
@@ -597,6 +649,7 @@ function render() {
   $('barra').style.width = tot ? (n / tot * 100) + '%' : '0';
   $('btnFaltam').textContent = 'Faltam ' + f;
   $('faltTit').textContent = 'Faltam ' + f;
+  const ng = grandes().length; $('btnGrandes').textContent = 'Grandes ' + ng; $('grTit').textContent = 'Grandes · ' + ng;
   $('rotaResumo').textContent = S.rota ? 'Rota atual: ' + S.rota.nome + ' · ' + tot + ' pacotes · ' + n + ' bipados' : 'Nenhuma rota carregada.';
   const c = $('btnContinuar'); c.hidden = !S.rota; if (S.rota) c.textContent = 'Continuar ' + S.rota.nome + ' (' + n + ' de ' + tot + ')';
   if (telaAtual === 'faltam') lista();
