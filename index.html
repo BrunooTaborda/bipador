@@ -42,6 +42,12 @@ body{background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:15px
 .res.err{background:var(--err);color:var(--on-err);border-color:var(--err)}
 .res.err .num{font-size:44px;line-height:1.05}
 .res.vazio{color:var(--muted)}
+/* 01/12: modo Voltou (pacotes que voltaram para a planilha de amanha) */
+.res.volta{background:#C4501B;color:#fff;border-color:#C4501B}
+.volbar{display:flex;align-items:center;gap:8px;background:#C4501B;color:#fff;border-radius:12px;padding:8px 10px;font:700 14px var(--f-ui)}
+.volbar span{flex:1}
+.volbar button{background:#fff;color:#C4501B;border:0;border-radius:10px;padding:8px 10px;font:700 13px var(--f-ui);cursor:pointer}
+.volbar button.sec{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
 /* 30/11: pacote grande — chave no canto esquerdo do número verde; ligado = fundo azul + selo */
 .res.grande{background:var(--big);color:var(--on-big);border-color:var(--big)}
 .chave{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:inherit;border-radius:999px;padding:4px 9px 4px 4px;font:600 12px var(--f-ui);cursor:pointer}
@@ -134,6 +140,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
 <section class="tela" id="t-bipar" hidden>
   <div class="topo"><span class="cnt" id="cont">0<small> / 0</small></span><span class="falt" id="faltTop"></span><button class="ico" data-ir="ajustes" aria-label="Ajustes"><svg><use href="#eng"/></svg></button></div>
   <div class="barra" aria-hidden="true"><i id="barra"></i></div>
+  <div class="volbar" id="volBar" hidden><span id="volTxt">Modo VOLTOU</span><button id="volHub">Mandar pro Hub</button><button class="sec" id="volSair">Sair</button></div>
   <div class="cam" id="cam">
     <video id="video" playsinline muted hidden></video>
     <div class="mira" id="mira" hidden></div>
@@ -184,6 +191,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
     <button class="lin" id="swVoz"><span>Falar o número</span><span class="sw on" id="swVozI"></span></button>
     <button class="lin" id="swVib"><span>Vibrar (curta = certo, 2 = repetido, longa = não achou)</span><span class="sw on" id="swVibI"></span></button>
     <div class="vel"><div><label for="vel">Velocidade da voz</label><output id="velOut" for="vel">1,45x</output></div><input type="range" id="vel" min="1" max="2" step="0.05" value="1.45"></div>
+    <button class="lin" id="swVolta"><span>Bipar os que voltaram (vão pra planilha de amanhã)</span><span class="sw" id="swVoltaI"></span></button>
     <button class="lin" id="ajFoto"><span>Ler por foto (sem câmera)</span><span class="seta">›</span></button>
     <button class="lin" id="ajRota"><span>Trocar rota (PDF)</span><span class="seta">›</span></button>
   </div>
@@ -257,6 +265,8 @@ let cfg = { vel: 1.45, voz: true, vib: true };
 let hist = [];                                   // últimos lidos: {seq, tipo, ts}
 try { const v = JSON.parse(localStorage.getItem(LS) || 'null'); if (v && v.rota) S = v; } catch (e) {}
 S.gr = S.gr || {};   // 30/11: pacotes grandes {id: hora}
+S.volta = S.volta || {};   // 01/12: pacotes que voltaram {id: hora}
+let modoVolta = false;
 try { const c = JSON.parse(localStorage.getItem(LS + '_cfg') || 'null'); if (c) cfg = Object.assign(cfg, c); } catch (e) {}
 
 const idDe = p => p.cod || ('P' + p.seq + ':' + p.end.slice(0, 30));
@@ -274,7 +284,7 @@ function salvar() {
 async function sync() {
   if (!dbRef || gravando || !pendente) return;
   gravando = true; pendente = false;
-  try { await dbRef.set({ rota: S.rota, bip: S.bip, gr: S.gr, total: S.rota ? S.rota.pacotes.length : 0, bipados: contar(), atualizado: new Date().toISOString() }); }
+  try { await dbRef.set({ rota: S.rota, bip: S.bip, gr: S.gr, volta: S.volta, total: S.rota ? S.rota.pacotes.length : 0, bipados: contar(), atualizado: new Date().toISOString() }); }
   catch (e) { pendente = true; }
   gravando = false;
   if (pendente) salvar.t = setTimeout(sync, 2000);
@@ -286,7 +296,7 @@ async function sync() {
     dbRef = db.doc('bipagens/atual');
     if (!S.rota) {
       const snap = await dbRef.get(); const d = snap.exists && snap.data();
-      if (d && d.rota) { S = { rota: d.rota, bip: d.bip || {}, gr: d.gr || {} }; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} indexar(); render(); }
+      if (d && d.rota) { S = { rota: d.rota, bip: d.bip || {}, gr: d.gr || {}, volta: d.volta || {} }; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} indexar(); render(); }
     }
   } catch (e) {}
 })();
@@ -444,6 +454,11 @@ function processar(txt, origem) {
   const p = mapa.get(cod);
   if (!p) { mostrar('err', 'Atenção', 'Pacote não encontrado', cod, 'Não está na rota. Separe o pacote.'); bipe('err'); falar('pacote não encontrado'); anotar('?', 'err'); return; }
   const id = idDe(p), extra = () => naParada(p) ? ' · ' + naParada(p) : '';
+  if (modoVolta) {
+    if (S.volta[id]) { delete S.volta[id]; salvar(); mostrar('vazio', 'Desmarcado', String(p.seq), cod, 'Não vai mais pra amanhã', p.end); bipe('dup'); falar('desmarcado, ' + p.seq); anotar(p.seq, 'dup'); render(); return; }
+    S.volta[id] = Date.now(); salvar();
+    mostrar('volta', 'Voltou', String(p.seq), cod, 'Vai pra planilha de amanhã', p.end); bipe('ok'); falar('voltou, ' + p.seq); anotar(p.seq, 'dup'); render(); return;
+  }
   if (S.bip[id]) { mostrar('dup', 'Sequência', String(p.seq), cod + extra(), 'Pacote já bipado', p.end); bipe('dup'); falar('já bipado, ' + p.seq); anotar(p.seq, 'dup'); return; }
   S.bip[id] = Date.now(); salvar();
   mostrar('ok', 'Sequência', String(p.seq), cod + extra(), origem === 'manual' ? 'Confirmado na mão' : '', p.end, p);
@@ -547,14 +562,15 @@ $('ajRota').onclick = () => $('pdf').click();
 /* 01/12: a contagem vai direto pro Hub pelo link #bip=AAAA-MM-DD_shopee_anjun_bipados_total (o Hub grava em pacListas) */
 const HUB = 'https://claude.ai/artifact/UpRLP9kU5cT6Js3dJyaJiG';
 function contagem() {
-  const feitos = S.rota.pacotes.filter(p => S.bip[idDe(p)]);
+  const feitos = S.rota.pacotes.filter(p => S.bip[idDe(p)] && !S.volta[idDe(p)]);   // 01/12: os que voltaram não contam
   const sh = feitos.filter(p => (p.cod || '').startsWith('BR')).length;
-  return { sh, aj: feitos.length - sh, n: feitos.length, N: S.rota.pacotes.length };
+  const volta = S.rota.pacotes.filter(p => S.volta[idDe(p)] && p.cod).map(p => p.cod);
+  return { sh, aj: feitos.length - sh, n: feitos.length, N: S.rota.pacotes.length, volta };
 }
 function mandarHub() {
   if (!S.rota) return;
   const c = contagem(), dia = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-  const url = HUB + '#bip=' + [dia, c.sh, c.aj, c.n, c.N].join('_');
+  const url = HUB + '#bip=' + [dia, c.sh, c.aj, c.n, c.N].join('_') + (c.volta.length ? '_v' + c.volta.join('.') : '');
   const w = window.open(url, '_blank'); if (!w) location.href = url;
 }
 async function copiar(bt, box) {
@@ -568,11 +584,19 @@ async function copiar(bt, box) {
 }
 $('btnCopiar').onclick = mandarHub;
 $('btnCopiar2').onclick = mandarHub;
+function pintaVolta() {
+  const n = S.rota ? S.rota.pacotes.filter(p => S.volta[idDe(p)]).length : 0;
+  $('volBar').hidden = !modoVolta; $('volTxt').textContent = 'Modo VOLTOU · ' + n + (n === 1 ? ' marcado' : ' marcados');
+  $('swVoltaI').classList.toggle('on', modoVolta); $('swVolta').setAttribute('aria-pressed', modoVolta);
+}
+$('swVolta').onclick = () => { modoVolta = !modoVolta; pintaVolta(); if (modoVolta) { mostrar('volta', 'Modo', 'VOLTOU', 'Bipe os pacotes que voltaram', 'Bipar de novo desmarca', ''); tela('bipar'); ligarCam(); } else mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); };
+$('volSair').onclick = () => { modoVolta = false; pintaVolta(); mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); };
+$('volHub').onclick = mandarHub;
 $('btnTexto').onclick = () => copiar($('btnTexto'), $('txtCont'));
 $('btnZerar').onclick = () => {
   const b = $('btnZerar');
   if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Toque de novo para zerar'; setTimeout(() => { b.dataset.conf = ''; b.textContent = 'Zerar bipagem'; }, 4000); return; }
-  S.bip = {}; S.gr = {}; hist = []; salvar(); render(); pintaHist(); b.dataset.conf = ''; b.textContent = 'Zerar bipagem';
+  S.bip = {}; S.gr = {}; S.volta = {}; hist = []; salvar(); render(); pintaHist(); b.dataset.conf = ''; b.textContent = 'Zerar bipagem';
   mostrar('vazio', 'Sequência', '–', 'Bipagem zerada', '', '');
 };
 
@@ -632,7 +656,7 @@ $('pdf').onchange = async e => {
     const pacotes = rotaDoPdf(pags);
     if (!pacotes.length) throw new Error('vazio');
     const nome = f.name.replace(/\.pdf$/i, ''), mesma = S.rota && S.rota.nome === nome;
-    S = { rota: { nome, data: new Date().toISOString().slice(0, 10), pacotes }, bip: mesma ? S.bip : {}, gr: mesma ? (S.gr || {}) : {} };
+    S = { rota: { nome, data: new Date().toISOString().slice(0, 10), pacotes }, bip: mesma ? S.bip : {}, gr: mesma ? (S.gr || {}) : {}, volta: mesma ? (S.volta || {}) : {} };
     hist = []; indexar(); salvar(); render(); pintaHist();
     const semCod = pacotes.filter(p => !p.cod).length;
     mostrar('vazio', 'Sequência', '–', 'Rota carregada: ' + pacotes.length + ' pacotes', semCod ? semCod + ' sem código no PDF: marque esses em Faltam.' : 'Aponte para a etiqueta', '');
@@ -667,6 +691,7 @@ function render() {
   $('rotaResumo').textContent = S.rota ? 'Rota atual: ' + S.rota.nome + ' · ' + tot + ' pacotes · ' + n + ' bipados' : 'Nenhuma rota carregada.';
   const c = $('btnContinuar'); c.hidden = !S.rota; if (S.rota) c.textContent = 'Continuar ' + S.rota.nome + ' (' + n + ' de ' + tot + ')';
   if (telaAtual === 'faltam') lista();
+  pintaVolta();
 }
 indexar(); pintaCfg(); pintaHist(); render(); tela('inicio');
 </script>
