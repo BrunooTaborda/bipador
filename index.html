@@ -1,6 +1,4 @@
-<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
-<title>Bipador de Pacotes</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><title>Bipador de Pacotes</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -110,6 +108,8 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
 #festa .msg b{display:block;font-family:var(--f-num);font-size:64px;line-height:1}
 #festa .msg span{display:block;font-size:26px;font-weight:800;margin-top:8px}
 #festa .msg small{display:block;font-size:14px;opacity:.85;margin-top:14px}
+#festa .hubbt{display:block;margin:18px auto 0;font:800 18px var(--f-ui);padding:14px 26px;border-radius:14px;border:0;background:#fff;color:#146C43;text-shadow:none;cursor:pointer}
+.lnk{background:none;border:0;padding:0;font:inherit;color:var(--acc);text-decoration:underline;cursor:pointer}
 @keyframes pula{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
@@ -168,7 +168,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
     <button data-f="faltam" aria-pressed="true">Faltam</button><button data-f="bipados" aria-pressed="false">Bipados</button><button data-f="todos" aria-pressed="false">Todos</button>
   </div>
   <div class="lista" id="lista"></div>
-  <button class="b pri" id="btnCopiar2">Copiar contagem pro Hub</button>
+  <button class="b pri" id="btnCopiar2">Mandar contagem pro Hub</button>
   <input type="text" id="txtCont2" readonly hidden aria-label="Contagem">
 </section>
 
@@ -189,9 +189,9 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
   </div>
   <div class="aviso" id="rotaResumo"></div>
   <div class="cresce"></div>
-  <button class="b pri" id="btnCopiar">Copiar contagem pro Hub</button>
+  <button class="b pri" id="btnCopiar">Mandar contagem pro Hub</button>
   <input type="text" id="txtCont" readonly hidden aria-label="Contagem">
-  <div class="aviso" style="text-align:center">Cole no chat do Claude: ele atualiza o Painel do Entregador.</div>
+  <div class="aviso" style="text-align:center">Abre o Hub e grava os pacotes bipados no Painel do Entregador. <button class="lnk" id="btnTexto">Copiar como texto</button></div>
   <button class="b perigo" id="btnZerar">Zerar bipagem</button>
 </section>
 <script>
@@ -350,7 +350,9 @@ function festa(total) {
   const cv = document.createElement('canvas'), msg = document.createElement('div'); msg.className = 'msg';
   const b = document.createElement('b'), sp = document.createElement('span'), sm = document.createElement('small');
   b.textContent = String(total); sp.textContent = 'Tudo bipado! \u{1F389}'; sm.textContent = 'toque para fechar';
-  msg.append(b, sp, sm); F.append(cv, msg); document.body.append(F);
+  const hb = document.createElement('button'); hb.className = 'hubbt'; hb.textContent = 'Mandar pro Hub';
+  hb.addEventListener('click', ev => { ev.stopPropagation(); mandarHub(); });
+  msg.append(b, sp, hb, sm); F.append(cv, msg); document.body.append(F);
   const cx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
   let W, H; const tam = () => { W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; }; tam();
   const CORES = ['#FFD23F', '#FF4F79', '#3BCEAC', '#4D9DE0', '#B57EDC', '#FF8C42', '#FFFFFF'];
@@ -542,19 +544,31 @@ $('vel').onchange = () => falar('quinze');
 $('swVoz').onclick = () => { cfg.voz = !cfg.voz; pintaCfg(); guardaCfg(); };
 $('swVib').onclick = () => { cfg.vib = !cfg.vib; pintaCfg(); guardaCfg(); if (cfg.vib && navigator.vibrate) navigator.vibrate(70); };
 $('ajRota').onclick = () => $('pdf').click();
+/* 01/12: a contagem vai direto pro Hub pelo link #bip=AAAA-MM-DD_shopee_anjun_bipados_total (o Hub grava em pacListas) */
+const HUB = 'https://claude.ai/artifact/UpRLP9kU5cT6Js3dJyaJiG';
+function contagem() {
+  const feitos = S.rota.pacotes.filter(p => S.bip[idDe(p)]);
+  const sh = feitos.filter(p => (p.cod || '').startsWith('BR')).length;
+  return { sh, aj: feitos.length - sh, n: feitos.length, N: S.rota.pacotes.length };
+}
+function mandarHub() {
+  if (!S.rota) return;
+  const c = contagem(), dia = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const url = HUB + '#bip=' + [dia, c.sh, c.aj, c.n, c.N].join('_');
+  const w = window.open(url, '_blank'); if (!w) location.href = url;
+}
 async function copiar(bt, box) {
   if (!S.rota) return;
-  const feitos = S.rota.pacotes.filter(p => S.bip[idDe(p)]);
-  const sh = feitos.filter(p => (p.cod || '').startsWith('BR')).length, aj = feitos.length - sh;
-  const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-  const t = 'Terminei de bipar ' + hoje + ': ' + sh + ' Shopee · ' + aj + ' Anjun (' + feitos.length + ' de ' + S.rota.pacotes.length + ') · rota ' + S.rota.nome;
+  const c = contagem(), hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const t = 'Terminei de bipar ' + hoje + ': ' + c.sh + ' Shopee · ' + c.aj + ' Anjun (' + c.n + ' de ' + c.N + ') · rota ' + S.rota.nome;
   box.value = t; box.hidden = false;
   try { await navigator.clipboard.writeText(t); bt.textContent = 'Copiado'; }
-  catch (e) { box.focus(); box.select(); bt.textContent = 'Selecione e copie o texto acima'; }
-  setTimeout(() => { bt.textContent = 'Copiar contagem pro Hub'; }, 3000);
+  catch (e) { box.focus(); box.select(); bt.textContent = 'Selecione e copie'; }
+  setTimeout(() => { bt.textContent = 'Copiar como texto'; }, 3000);
 }
-$('btnCopiar').onclick = () => copiar($('btnCopiar'), $('txtCont'));
-$('btnCopiar2').onclick = () => copiar($('btnCopiar2'), $('txtCont2'));
+$('btnCopiar').onclick = mandarHub;
+$('btnCopiar2').onclick = mandarHub;
+$('btnTexto').onclick = () => copiar($('btnTexto'), $('txtCont'));
 $('btnZerar').onclick = () => {
   const b = $('btnZerar');
   if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Toque de novo para zerar'; setTimeout(() => { b.dataset.conf = ''; b.textContent = 'Zerar bipagem'; }, 4000); return; }
