@@ -48,6 +48,11 @@ body{background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:15px
 .volbar span{flex:1}
 .volbar button{background:#fff;color:#C4501B;border:0;border-radius:10px;padding:8px 10px;font:700 13px var(--f-ui);cursor:pointer}
 .volbar button.sec{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
+/* 04/12: modo Só grandes (sem PDF; manda os códigos pro Claude pôr OBS: PACOTE GIGANTE) */
+.volbar.sg{background:var(--big)}
+.volbar.sg button{color:var(--big)}
+.volbar.sg button.sec{color:#fff}
+.res.sg{background:var(--big);color:var(--on-big);border-color:var(--big)}
 /* 30/11: pacote grande — chave no canto esquerdo do número verde; ligado = fundo azul + selo */
 .res.grande{background:var(--big);color:var(--on-big);border-color:var(--big)}
 .chave{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:inherit;border-radius:999px;padding:4px 9px 4px 4px;font:600 12px var(--f-ui);cursor:pointer}
@@ -134,6 +139,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
     <button class="b pri" id="btnPdf">Escolher PDF do Spoke</button>
     <div class="aviso" id="pdfInfo"></div>
     <button class="b" id="btnContinuar" hidden></button>
+    <button class="b big" id="btnSoGr">Só pacotes grandes (sem PDF)</button>
   </div>
 </section>
 
@@ -141,6 +147,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
   <div class="topo"><span class="cnt" id="cont">0<small> / 0</small></span><span class="falt" id="faltTop"></span><button class="ico" data-ir="ajustes" aria-label="Ajustes"><svg><use href="#eng"/></svg></button></div>
   <div class="barra" aria-hidden="true"><i id="barra"></i></div>
   <div class="volbar" id="volBar" hidden><span id="volTxt">Modo VOLTOU</span><button id="volHub">Mandar pro Hub</button><button class="sec" id="volSair">Sair</button></div>
+  <div class="volbar sg" id="sgBar" hidden><span id="sgTxt">Só GRANDES</span><button id="sgMandar">Mandar pro Claude</button><button class="sec" id="sgSair">Sair</button></div>
   <div class="cam" id="cam">
     <video id="video" playsinline muted hidden></video>
     <div class="mira" id="mira" hidden></div>
@@ -182,6 +189,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
 <section class="tela" id="t-grandes" hidden>
   <div class="topo"><button class="voltar" data-ir="bipar" aria-label="Voltar">←</button><h1 id="grTit">Grandes</h1><button class="ico" data-ir="ajustes" aria-label="Ajustes"><svg><use href="#eng"/></svg></button></div>
   <div class="lista" id="listaGr"></div>
+  <button class="b pri" id="btnCopGr">Copiar todos os números</button>
   <div class="aviso" style="text-align:center">Sempre em ordem crescente. Ligue a chave "Grande" no número verde ao bipar.</div>
 </section>
 
@@ -192,6 +200,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
     <button class="lin" id="swVib"><span>Vibrar (curta = certo, 2 = repetido, longa = não achou)</span><span class="sw on" id="swVibI"></span></button>
     <div class="vel"><div><label for="vel">Velocidade da voz</label><output id="velOut" for="vel">1,45x</output></div><input type="range" id="vel" min="1" max="2" step="0.05" value="1.45"></div>
     <button class="lin" id="swVolta"><span>Bipar os que voltaram (vão pra planilha de amanhã)</span><span class="sw" id="swVoltaI"></span></button>
+    <button class="lin" id="swSoGr"><span>Só pacotes grandes (bipar e mandar pro Claude pôr OBS: PACOTE GIGANTE)</span><span class="sw" id="swSoGrI"></span></button>
     <button class="lin" id="ajFoto"><span>Ler por foto (sem câmera)</span><span class="seta">›</span></button>
     <button class="lin" id="ajRota"><span>Trocar rota (PDF)</span><span class="seta">›</span></button>
   </div>
@@ -450,6 +459,7 @@ setInterval(() => { if (hist.length && !$('t-bipar').hidden) pintaHist(); }, 500
 function processar(txt, origem) {
   const cod = codigoLido(txt);
   if (!cod) return;
+  if (modoSoGr) { soGr(cod); return; }
   if (!S.rota) { tela('inicio'); return; }
   const p = mapa.get(cod);
   if (!p) { mostrar('err', 'Atenção', 'Pacote não encontrado', cod, 'Não está na rota. Separe o pacote.'); bipe('err'); falar('pacote não encontrado'); anotar('?', 'err'); return; }
@@ -589,9 +599,48 @@ function pintaVolta() {
   $('volBar').hidden = !modoVolta; $('volTxt').textContent = 'Modo VOLTOU · ' + n + (n === 1 ? ' marcado' : ' marcados');
   $('swVoltaI').classList.toggle('on', modoVolta); $('swVolta').setAttribute('aria-pressed', modoVolta);
 }
-$('swVolta').onclick = () => { modoVolta = !modoVolta; pintaVolta(); if (modoVolta) { mostrar('volta', 'Modo', 'VOLTOU', 'Bipe os pacotes que voltaram', 'Bipar de novo desmarca', ''); tela('bipar'); ligarCam(); } else mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); };
+$('swVolta').onclick = () => { modoVolta = !modoVolta; if (modoVolta && modoSoGr) { modoSoGr = false; pintaSoGr(); } pintaVolta(); if (modoVolta) { mostrar('volta', 'Modo', 'VOLTOU', 'Bipe os pacotes que voltaram', 'Bipar de novo desmarca', ''); tela('bipar'); ligarCam(); } else mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); };
 $('volSair').onclick = () => { modoVolta = false; pintaVolta(); mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); };
 $('volHub').onclick = mandarHub;
+/* ---------- 04/12: Só pacotes grandes (funciona sem PDF; zera sozinho quando vira o dia) ---------- */
+let modoSoGr = false;
+const LSG = LS + '_sograndes', hojeBR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+let SG = { dia: hojeBR(), cods: {} };
+try { const v = JSON.parse(localStorage.getItem(LSG) || 'null'); if (v && v.dia === hojeBR()) SG = v; } catch (e) {}
+function guardaSG() { try { localStorage.setItem(LSG, JSON.stringify(SG)); } catch (e) {} }
+const sgLista = () => { if (SG.dia !== hojeBR()) { SG = { dia: hojeBR(), cods: {} }; guardaSG(); } return Object.keys(SG.cods).sort((a, b) => SG.cods[a] - SG.cods[b]); };
+function pintaSoGr() {
+  const n = sgLista().length;
+  $('sgBar').hidden = !modoSoGr; $('sgTxt').textContent = 'Só GRANDES · ' + n + (n === 1 ? ' bipado' : ' bipados');
+  $('swSoGrI').classList.toggle('on', modoSoGr); $('swSoGr').setAttribute('aria-pressed', modoSoGr);
+}
+function soGr(cod) {
+  COD_RE.lastIndex = 0; const valido = COD_RE.test(cod); COD_RE.lastIndex = 0;
+  if (!valido) { mostrar('err', 'Atenção', 'Não reconheci', cod, 'Bipe o código AJ, BR ou CN da etiqueta.'); bipe('err'); falar('código não reconhecido'); anotar('?', 'err'); return; }
+  const p = S.rota ? mapa.get(cod) : null;
+  if (SG.cods[cod]) {
+    delete SG.cods[cod]; if (p) delete S.gr[idDe(p)]; guardaSG(); if (p) salvar();
+    mostrar('vazio', 'Desmarcado', String(sgLista().length), cod, 'Não é mais pacote gigante', p ? p.end : ''); bipe('dup'); falar('desmarcado'); anotar('–', 'dup'); pintaSoGr(); return;
+  }
+  SG.cods[cod] = Date.now(); if (p) { S.gr[idDe(p)] = Date.now(); salvar(); } guardaSG();
+  const n = sgLista().length;
+  mostrar('sg', 'Pacote grande', String(n), cod, 'Bipar de novo desmarca', p ? 'Parada ' + p.seq + ' · ' + p.end : ''); bipe('ok'); falar('grande, ' + n); anotar(n, 'ok'); pintaSoGr();
+}
+function entrarSoGr() { destravarSom(); modoSoGr = true; modoVolta = false; pintaVolta(); pintaSoGr(); const n = sgLista().length; mostrar('sg', 'Só grandes', String(n), 'Bipe só os pacotes grandes', 'Bipar de novo desmarca', ''); tela('bipar'); ligarCam(); }
+function sairSoGr() { modoSoGr = false; pintaSoGr(); mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); if (!S.rota) tela('inicio'); }
+$('btnSoGr').onclick = entrarSoGr;
+$('swSoGr').onclick = () => { if (modoSoGr) sairSoGr(); else entrarSoGr(); };
+$('sgSair').onclick = sairSoGr;
+$('sgMandar').onclick = async () => {
+  const cods = sgLista(), b = $('sgMandar');
+  if (!cods.length) { b.textContent = 'Nada bipado'; setTimeout(() => { b.textContent = 'Mandar pro Claude'; }, 2500); return; }
+  const t = 'Pacotes grandes ' + new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' (' + cods.length + '): ' + cods.join(' ');
+  try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado: cole no Claude'; }
+  catch (e) { prompt('Copie e cole no Claude:', t); }
+  setTimeout(() => { b.textContent = 'Mandar pro Claude'; }, 3500);
+};
+pintaSoGr();
 $('btnTexto').onclick = () => copiar($('btnTexto'), $('txtCont'));
 $('btnZerar').onclick = () => {
   const b = $('btnZerar');
@@ -644,6 +693,16 @@ function listaGr() {
   }
 }
 
+/* 04/12: copiar os números (parada) de todos os grandes, em ordem crescente */
+$('btnCopGr').onclick = async () => {
+  const b = $('btnCopGr'), nums = [...new Set(grandes().map(p => p.seq))];
+  if (!nums.length) { b.textContent = 'Nenhum grande marcado'; setTimeout(() => { b.textContent = 'Copiar todos os números'; }, 2500); return; }
+  const t = nums.join(', ');
+  try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado: ' + t; }
+  catch (e) { prompt('Copie os números:', t); }
+  setTimeout(() => { b.textContent = 'Copiar todos os números'; }, 3500);
+};
+
 /* ---------- PDF ---------- */
 $('btnPdf').onclick = () => { destravarSom(); $('pdf').click(); };
 $('pdf').onchange = async e => {
@@ -670,7 +729,7 @@ $('btnContinuar').onclick = () => { destravarSom(); tela('bipar'); ligarCam(); }
 let telaAtual = 'inicio', antesAjustes = 'bipar';
 function tela(n) {
   if (n === 'ajustes' && telaAtual !== 'ajustes') antesAjustes = telaAtual;
-  if ((n === 'bipar' || n === 'faltam' || n === 'grandes') && !S.rota) n = 'inicio';
+  if ((n === 'bipar' || n === 'faltam' || n === 'grandes') && !S.rota && !(n === 'bipar' && modoSoGr)) n = 'inicio';
   telaAtual = n;
   ['inicio', 'bipar', 'faltam', 'grandes', 'ajustes'].forEach(x => $('t-' + x).hidden = x !== n);
   if (n === 'grandes') listaGr();
