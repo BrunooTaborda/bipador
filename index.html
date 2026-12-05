@@ -62,11 +62,18 @@ body{background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:15px
 .chave[aria-pressed="true"] i:after{left:14px}
 .chave:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .selo{position:absolute;right:10px;top:10px;background:#fff;color:var(--big);font:700 11px var(--f-ui);letter-spacing:.08em;padding:3px 8px;border-radius:999px}
-/* 05/12: grande -> onde vai no carro (na frente / atrás), embaixo da chave Grande */
-.pos{position:absolute;left:10px;top:44px;display:flex;flex-direction:column;gap:6px}
-.pos button{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:inherit;border-radius:999px;padding:6px 12px;font:700 12px var(--f-ui);cursor:pointer;text-align:left}
-.pos button[aria-pressed="true"]{background:#fff;color:var(--big);border-color:#fff}
-.pos button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* 05/12: interruptor Frente/Atrás na aba Grandes (padrão = Atrás); lado ativo cheio com ✓ */
+.gra{display:flex;align-items:center;gap:8px}
+.item.gr button.luz{display:flex;flex-direction:column;width:84px;border-radius:12px;border:2px solid #C26A00;overflow:hidden;background:#fff;padding:0;cursor:pointer}
+.luz span{font:700 11px var(--f-ui);text-align:center;padding:8px 0;color:#b5bdb7}
+.luz span.on{color:#fff;font-size:12px}
+.luz span.on:before{content:"✓ "}
+.luz .tr.on{background:#C26A00}
+.item.gr button.luz.fr{border-color:var(--big)}
+.luz .fr.on{background:var(--big)}
+.luz:focus-visible{outline:3px solid var(--big);outline-offset:2px}
+.contaGr{text-align:center;font-size:14px;font-weight:700}
+.contaGr .f{color:var(--big)} .contaGr .a{color:#C26A00}
 .item .t small b{color:var(--big)}
 .b.big{border-color:var(--big);color:var(--big)}
 .item.gr .s{color:var(--big)}
@@ -162,7 +169,6 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
   </div>
   <div id="res" class="res vazio" aria-live="polite">
     <button class="chave" id="chave" aria-pressed="false" aria-label="Marcar como pacote grande" hidden><i></i>Grande</button>
-    <div class="pos" id="pos" role="group" aria-label="Onde vai o pacote grande" hidden><button type="button" data-pos="F" aria-pressed="false">Na frente</button><button type="button" data-pos="A" aria-pressed="false">Atrás</button></div>
     <span class="selo" id="selo" hidden>GRANDE</span>
     <div class="rot" id="rRot">Sequência</div>
     <div class="num" id="rNum">–</div>
@@ -195,10 +201,11 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
 
 <section class="tela" id="t-grandes" hidden>
   <div class="topo"><button class="voltar" data-ir="bipar" aria-label="Voltar">←</button><h1 id="grTit">Grandes</h1><button class="ico" data-ir="ajustes" aria-label="Ajustes"><svg><use href="#eng"/></svg></button></div>
+  <div class="contaGr" id="contaGr" hidden></div>
   <div class="lista" id="listaGr"></div>
   <button class="b pri" id="btnMandGr">Mandar grandes pro Claude</button>
   <button class="b" id="btnCopGr">Copiar todos os números</button>
-  <div class="aviso" style="text-align:center">Sempre em ordem crescente. Ligue a chave "Grande" no número verde ao bipar e escolha Na frente ou Atrás. "Mandar grandes pro Claude" leva os códigos com a posição; mande junto com a planilha otimizada.</div>
+  <div class="aviso" style="text-align:center">Sempre em ordem crescente. Ligue a chave "Grande" no número verde ao bipar. Aqui, toque no interruptor para pôr NA FRENTE; sem tocar, fica ATRÁS. "Mandar grandes pro Claude" leva os códigos com a posição; mande junto com a planilha otimizada.</div>
 </section>
 
 <section class="tela" id="t-ajustes" hidden>
@@ -435,12 +442,12 @@ function falar(t) {
 /* ---------- bipar ---------- */
 function contar() { return S.rota ? S.rota.pacotes.filter(p => S.bip[idDe(p)]).length : 0; }
 let atual = null;   // 30/11: pacote mostrado no número verde (para a chave Grande)
-const POS = { F: 'NA FRENTE', A: 'ATRÁS' };
+const POS = { F: 'NA FRENTE', A: 'ATRÁS' };   // 05/12: sem escolha = ATRÁS
+const posDe = p => S.pos[idDe(p)] === 'F' ? 'F' : 'A';
 function pintaChave() {
-  const on = !!(atual && S.gr[idDe(atual)]), ps = on ? S.pos[idDe(atual)] : null;
+  const on = !!(atual && S.gr[idDe(atual)]), ps = on ? posDe(atual) : null;
   $('chave').hidden = !atual; $('chave').setAttribute('aria-pressed', on); $('selo').hidden = !on;
   $('selo').textContent = ps ? 'GRANDE · ' + POS[ps] : 'GRANDE';
-  $('pos').hidden = !on; $('pos').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.pos === ps));
   $('res').classList.toggle('grande', on);
 }
 $('chave').onclick = () => {
@@ -448,12 +455,6 @@ $('chave').onclick = () => {
   if (S.gr[id]) { delete S.gr[id]; delete S.pos[id]; } else S.gr[id] = Date.now();
   salvar(); pintaChave(); render();
 };
-/* 05/12: ligou "Grande" -> escolhe Na frente / Atrás (tocar de novo tira a escolha) */
-$('pos').querySelectorAll('button').forEach(b => b.onclick = () => {
-  if (!atual || !S.gr[idDe(atual)]) return; const id = idDe(atual);
-  if (S.pos[id] === b.dataset.pos) delete S.pos[id]; else S.pos[id] = b.dataset.pos;
-  salvar(); pintaChave(); render();
-});
 /* 05/12: montes de 10 em 10 pela sequência (0 a 10 = monte do 0, 11 a 20 = monte do 10, 21 a 30 = monte do 20…).
    Casa que começa num monte e passa para o seguinte (ex.: 28 a 32): os pacotes do monte seguinte vão no monte onde a casa começa. */
 const monteDe = n => n <= 10 ? 0 : Math.ceil(n / 10) * 10 - 10;
@@ -725,17 +726,23 @@ function grandes() { return S.rota ? S.rota.pacotes.filter(p => S.gr[idDe(p)]).s
 function listaGr() {
   const L = $('listaGr'); L.textContent = '';
   const ps = grandes();
+  const C = $('contaGr'), nf = ps.filter(p => posDe(p) === 'F').length; C.hidden = !ps.length;
+  C.innerHTML = '<span class="f">Na frente: ' + nf + '</span> · <span class="a">Atrás: ' + (ps.length - nf) + '</span>';
   if (!ps.length) { const d = document.createElement('div'); d.className = 'vazia'; d.textContent = 'Nenhum pacote grande marcado.'; L.append(d); return; }
   for (const p of ps) {
     const d = document.createElement('div'); d.className = 'item gr';
     const s = document.createElement('div'); s.className = 's'; s.textContent = p.seq;
     const t = document.createElement('div'); t.className = 't'; t.append(p.end);
     const sm = document.createElement('small'); sm.textContent = p.cod || 'sem código no PDF';
-    if (S.pos[idDe(p)]) { const b = document.createElement('b'); b.textContent = ' · ' + POS[S.pos[idDe(p)]]; sm.append(b); }
     t.append(sm);
+    const f = posDe(p) === 'F', lz = document.createElement('button');   // 05/12: interruptor de luz, Frente em cima / Atrás embaixo
+    lz.className = 'luz' + (f ? ' fr' : ''); lz.setAttribute('aria-label', 'Pacote ' + p.seq + ': ' + (f ? 'na frente' : 'atrás') + '. Tocar para trocar');
+    lz.innerHTML = '<span class="fr' + (f ? ' on' : '') + '">FRENTE</span><span class="tr' + (f ? '' : ' on') + '">ATRÁS</span>';
+    lz.onclick = () => { if (f) delete S.pos[idDe(p)]; else S.pos[idDe(p)] = 'F'; salvar(); pintaChave(); listaGr(); };
     const btn = document.createElement('button'); btn.textContent = 'Tirar';
     btn.onclick = () => { delete S.gr[idDe(p)]; delete S.pos[idDe(p)]; salvar(); pintaChave(); render(); listaGr(); };
-    d.append(s, t, btn); L.append(d);
+    const g = document.createElement('div'); g.className = 'gra'; g.append(lz, btn);
+    d.append(s, t, g); L.append(d);
   }
 }
 
@@ -753,7 +760,7 @@ $('btnMandGr').onclick = async () => {
   const b = $('btnMandGr'), ps = grandes().filter(p => p.cod);
   if (!ps.length) { b.textContent = 'Nenhum grande com código'; setTimeout(() => { b.textContent = 'Mandar grandes pro Claude'; }, 2500); return; }
   const t = 'Pacotes grandes ' + new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' (' + ps.length + '): ' +
-    ps.map(p => p.cod + (S.pos[idDe(p)] ? ' ' + POS[S.pos[idDe(p)]] : '')).join(' · ');
+    ps.map(p => p.cod + ' ' + POS[posDe(p)]).join(' · ');
   try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado: cole no Claude'; }
   catch (e) { prompt('Copie e cole no Claude:', t); }
