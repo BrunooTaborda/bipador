@@ -73,6 +73,13 @@ body{background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:15px
 .luz .fr.on{background:var(--big)}
 .luz:focus-visible{outline:3px solid var(--big);outline-offset:2px}
 .contaGr{text-align:center;font-size:14px;font-weight:700}
+/* 06/12: bipar os grandes na aba Grandes: número grande + FRENTE/ATRÁS no próprio resultado */
+.posgr{display:flex;gap:10px;width:100%;margin-top:10px}
+.posgr[hidden]{display:none}
+.posgr button{flex:1;padding:14px 6px;font:700 18px var(--f-ui);border-radius:14px;border:2px solid rgba(255,255,255,.7);background:transparent;color:#fff;cursor:pointer}
+.posgr button[data-p="F"][aria-pressed="true"]{background:#fff;color:var(--big);border-color:#fff}
+.posgr button[data-p="A"][aria-pressed="true"]{background:#C26A00;border-color:#C26A00}
+.posgr button[aria-pressed="true"]:before{content:"✓ "}
 .contaGr .f{color:var(--big)} .contaGr .a{color:#C26A00}
 .item .t small b{color:var(--big)}
 .b.big{border-color:var(--big);color:var(--big)}
@@ -160,6 +167,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
   <div class="topo"><span class="cnt" id="cont">0<small> / 0</small></span><span class="falt" id="faltTop"></span><button class="ico" data-ir="ajustes" aria-label="Ajustes"><svg><use href="#eng"/></svg></button></div>
   <div class="barra" aria-hidden="true"><i id="barra"></i></div>
   <div class="volbar" id="volBar" hidden><span id="volTxt">Modo VOLTOU</span><button id="volHub">Mandar pro Hub</button><button class="sec" id="volSair">Sair</button></div>
+  <div class="volbar sg" id="grBar" hidden><span id="grTxt">Bipando GRANDES</span><button id="grLista">Ver lista</button><button class="sec" id="grSair">Sair</button></div>
   <div class="volbar sg" id="sgBar" hidden><span id="sgTxt">Só GRANDES</span><button id="sgMandar">Mandar pro Claude</button><button class="sec" id="sgSair">Sair</button></div>
   <div class="cam" id="cam">
     <video id="video" playsinline muted hidden></video>
@@ -175,6 +183,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
     <div class="cod" id="rCod">Aponte para a etiqueta</div>
     <div class="msg" id="rMsg"></div>
     <div class="end" id="rEnd"></div>
+    <div class="posgr" id="posGr" hidden role="group" aria-label="Posição no carro"><button data-p="F" aria-pressed="false">FRENTE</button><button data-p="A" aria-pressed="true">ATRÁS</button></div>
   </div>
   <div class="hist" id="hist" aria-label="Últimos bipados"></div>
   <div class="digitar" id="digitar" hidden>
@@ -203,9 +212,9 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
   <div class="topo"><button class="voltar" data-ir="bipar" aria-label="Voltar">←</button><h1 id="grTit">Grandes</h1><button class="ico" data-ir="ajustes" aria-label="Ajustes"><svg><use href="#eng"/></svg></button></div>
   <div class="contaGr" id="contaGr" hidden></div>
   <div class="lista" id="listaGr"></div>
-  <button class="b pri" id="btnMandGr">Mandar grandes pro Claude</button>
-  <button class="b" id="btnCopGr">Copiar todos os números</button>
-  <div class="aviso" style="text-align:center">Sempre em ordem crescente. Ligue a chave "Grande" no número verde ao bipar. Aqui, toque no interruptor para pôr NA FRENTE; sem tocar, fica ATRÁS. "Mandar grandes pro Claude" leva os códigos com a posição; mande junto com a planilha otimizada.</div>
+  <button class="b pri" id="btnBipGr">Bipar os grandes</button>
+  <button class="b big" id="btnCopGr">Copiar números</button>
+  <div class="aviso" style="text-align:center">Depois de bipar tudo: toque em "Bipar os grandes" e bipe cada um ao pôr no carro. Ele fala o número; escolha FRENTE ou ATRÁS (sem tocar, fica ATRÁS). "Copiar números" copia um por linha (ex.: 24 - frente). Mande junto com o PDF do Circuit.</div>
 </section>
 
 <section class="tela" id="t-ajustes" hidden>
@@ -215,7 +224,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
     <button class="lin" id="swVib"><span>Vibrar (curta = certo, 2 = repetido, longa = não achou)</span><span class="sw on" id="swVibI"></span></button>
     <div class="vel"><div><label for="vel">Velocidade da voz</label><output id="velOut" for="vel">1,45x</output></div><input type="range" id="vel" min="1" max="2" step="0.05" value="1.45"></div>
     <button class="lin" id="swVolta"><span>Bipar os que voltaram (vão pra planilha de amanhã)</span><span class="sw" id="swVoltaI"></span></button>
-    <button class="lin" id="swSoGr"><span>Só pacotes grandes (bipar e mandar pro Claude pôr OBS: PACOTE GIGANTE)</span><span class="sw" id="swSoGrI"></span></button>
+    <button class="lin" id="swSoGr"><span>Só pacotes grandes (bipar e mandar pro Claude pôr a bolinha 🟣)</span><span class="sw" id="swSoGrI"></span></button>
     <button class="lin" id="ajFoto"><span>Ler por foto (sem câmera)</span><span class="seta">›</span></button>
     <button class="lin" id="ajRota"><span>Trocar rota (PDF)</span><span class="seta">›</span></button>
   </div>
@@ -441,12 +450,15 @@ function falar(t) {
 
 /* ---------- bipar ---------- */
 function contar() { return S.rota ? S.rota.pacotes.filter(p => S.bip[idDe(p)]).length : 0; }
+let modoGr = false;   // 06/12: bipando os grandes (aba Grandes)
 let atual = null;   // 30/11: pacote mostrado no número verde (para a chave Grande)
 const POS = { F: 'NA FRENTE', A: 'ATRÁS' };   // 05/12: sem escolha = ATRÁS
 const posDe = p => S.pos[idDe(p)] === 'F' ? 'F' : 'A';
 function pintaChave() {
   const on = !!(atual && S.gr[idDe(atual)]), ps = on ? posDe(atual) : null;
-  $('chave').hidden = !atual; $('chave').setAttribute('aria-pressed', on); $('selo').hidden = !on;
+  $('chave').hidden = true; $('chave').setAttribute('aria-pressed', on); $('selo').hidden = !on;   // 06/12: sem chave no Bipar; grandes são bipados na aba Grandes
+  const pg = $('posGr'); pg.hidden = !(modoGr && on);
+  if (on) pg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === ps));
   $('selo').textContent = ps ? 'GRANDE · ' + POS[ps] : 'GRANDE';
   $('res').classList.toggle('grande', on);
 }
@@ -481,7 +493,7 @@ function inicioCasa(p) {
 }
 function monteAviso(p) { const m = monteDe(inicioCasa(p)); return monteDe(p.seq) !== m ? m : null; }
 function mostrar(tipo, rot, num, cod, msg, end, p) {
-  atual = tipo === 'ok' && p ? p : null;
+  atual = (tipo === 'ok' || tipo === 'grande') && p ? p : null;
   $('res').className = 'res ' + tipo; pintaChave();
   $('rRot').textContent = rot; $('rNum').textContent = num; $('rCod').textContent = cod; $('rMsg').textContent = msg; $('rEnd').textContent = end || '';
 }
@@ -507,6 +519,7 @@ function processar(txt, origem) {
   if (!S.rota) { tela('inicio'); return; }
   const p = mapa.get(cod);
   if (!p) { mostrar('err', 'Atenção', 'Pacote não encontrado', cod, 'Não está na rota. Separe o pacote.'); bipe('err'); falar('pacote não encontrado'); anotar('?', 'err'); return; }
+  if (modoGr) { grBip(p, cod); return; }
   const id = idDe(p), extra = () => naParada(p) ? ' · ' + naParada(p) : '';
   if (modoVolta) {
     if (S.volta[id]) { delete S.volta[id]; salvar(); mostrar('vazio', 'Desmarcado', String(p.seq), cod, 'Não vai mais pra amanhã', p.end); bipe('dup'); falar('desmarcado, ' + p.seq); anotar(p.seq, 'dup'); render(); return; }
@@ -644,7 +657,7 @@ function pintaVolta() {
   $('volBar').hidden = !modoVolta; $('volTxt').textContent = 'Modo VOLTOU · ' + n + (n === 1 ? ' marcado' : ' marcados');
   $('swVoltaI').classList.toggle('on', modoVolta); $('swVolta').setAttribute('aria-pressed', modoVolta);
 }
-$('swVolta').onclick = () => { modoVolta = !modoVolta; if (modoVolta && modoSoGr) { modoSoGr = false; pintaSoGr(); } pintaVolta(); if (modoVolta) { mostrar('volta', 'Modo', 'VOLTOU', 'Bipe os pacotes que voltaram', 'Bipar de novo desmarca', ''); tela('bipar'); ligarCam(); } else mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); };
+$('swVolta').onclick = () => { modoVolta = !modoVolta; if (modoVolta) sairGr(true); if (modoVolta && modoSoGr) { modoSoGr = false; pintaSoGr(); } pintaVolta(); if (modoVolta) { mostrar('volta', 'Modo', 'VOLTOU', 'Bipe os pacotes que voltaram', 'Bipar de novo desmarca', ''); tela('bipar'); ligarCam(); } else mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); };
 $('volSair').onclick = () => { modoVolta = false; pintaVolta(); mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); };
 $('volHub').onclick = mandarHub;
 /* ---------- 04/12: Só pacotes grandes (funciona sem PDF; zera sozinho quando vira o dia) ---------- */
@@ -671,7 +684,7 @@ function soGr(cod) {
   const n = sgLista().length;
   mostrar('sg', 'Pacote grande', String(n), cod, 'Bipar de novo desmarca', p ? 'Parada ' + p.seq + ' · ' + p.end : ''); bipe('ok'); falar('grande, ' + n); anotar(n, 'ok'); pintaSoGr();
 }
-function entrarSoGr() { destravarSom(); modoSoGr = true; modoVolta = false; pintaVolta(); pintaSoGr(); const n = sgLista().length; mostrar('sg', 'Só grandes', String(n), 'Bipe só os pacotes grandes', 'Bipar de novo desmarca', ''); tela('bipar'); ligarCam(); }
+function entrarSoGr() { destravarSom(); sairGr(true); modoSoGr = true; modoVolta = false; pintaVolta(); pintaSoGr(); const n = sgLista().length; mostrar('sg', 'Só grandes', String(n), 'Bipe só os pacotes grandes', 'Bipar de novo desmarca', ''); tela('bipar'); ligarCam(); }
 function sairSoGr() { modoSoGr = false; pintaSoGr(); mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); if (!S.rota) tela('inicio'); }
 $('btnSoGr').onclick = entrarSoGr;
 $('swSoGr').onclick = () => { if (modoSoGr) sairSoGr(); else entrarSoGr(); };
@@ -690,7 +703,7 @@ $('btnTexto').onclick = () => copiar($('btnTexto'), $('txtCont'));
 $('btnZerar').onclick = () => {
   const b = $('btnZerar');
   if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Toque de novo para zerar'; setTimeout(() => { b.dataset.conf = ''; b.textContent = 'Zerar bipagem'; }, 4000); return; }
-  S.bip = {}; S.gr = {}; S.pos = {}; S.volta = {}; hist = []; salvar(); render(); pintaHist(); b.dataset.conf = ''; b.textContent = 'Zerar bipagem';
+  S.bip = {}; S.gr = {}; S.pos = {}; S.volta = {}; hist = []; salvar(); render(); pintaHist(); sairGr(true); b.dataset.conf = ''; b.textContent = 'Zerar bipagem';
   mostrar('vazio', 'Sequência', '–', 'Bipagem zerada', '', '');
 };
 
@@ -746,25 +759,36 @@ function listaGr() {
   }
 }
 
-/* 04/12: copiar os números (parada) de todos os grandes, em ordem crescente */
+/* 06/12: bipar os grandes na aba Grandes (depois de bipar tudo): fala o número, ele escolhe FRENTE ou ATRÁS */
+function pintaGrBar() { const n = grandes().length; $('grBar').hidden = !modoGr; $('grTxt').textContent = 'Bipando GRANDES · ' + n; }
+function entrarGr() {
+  destravarSom(); modoGr = true; modoVolta = false; pintaVolta(); if (modoSoGr) { modoSoGr = false; pintaSoGr(); }
+  pintaGrBar(); mostrar('grande', 'Grandes', String(grandes().length), 'Bipe cada grande ao pôr no carro', 'Depois escolha FRENTE ou ATRÁS', '');
+  tela('bipar'); ligarCam();
+}
+function sairGr(quieto) { if (!modoGr) return; modoGr = false; pintaGrBar(); if (!quieto) mostrar('vazio', 'Sequência', '–', 'Aponte para a etiqueta', '', ''); pintaChave(); }
+function grBip(p, cod) {
+  const id = idDe(p), ja = !!S.gr[id];
+  if (!ja) { S.gr[id] = Date.now(); salvar(); }
+  mostrar('grande', 'Grande', String(p.seq), cod, ja ? 'Já estava nos grandes' : '', p.end, p);
+  bipe(ja ? 'dup' : 'ok'); falar(String(p.seq)); anotar(p.seq, ja ? 'dup' : 'ok'); render(); pintaGrBar();
+}
+$('posGr').querySelectorAll('button').forEach(b => b.onclick = () => {
+  if (!atual) return; const id = idDe(atual);
+  if (b.dataset.p === 'F') S.pos[id] = 'F'; else delete S.pos[id];
+  salvar(); pintaChave();
+});
+$('btnBipGr').onclick = entrarGr;
+$('grSair').onclick = () => sairGr();
+$('grLista').onclick = () => tela('grandes');
+/* 06/12: copiar um por linha, em ordem crescente: "2 - atrás" / "24 - frente" */
 $('btnCopGr').onclick = async () => {
-  const b = $('btnCopGr'), nums = [...new Set(grandes().map(p => p.seq))];
-  if (!nums.length) { b.textContent = 'Nenhum grande marcado'; setTimeout(() => { b.textContent = 'Copiar todos os números'; }, 2500); return; }
-  const t = nums.join(', ');
-  try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado: ' + t; }
-  catch (e) { prompt('Copie os números:', t); }
-  setTimeout(() => { b.textContent = 'Copiar todos os números'; }, 3500);
-};
-/* 05/12: códigos dos grandes com a posição, para o Claude pôr 🟣 + OBS: PACOTE GIGANTE NA FRENTE/ATRÁS na planilha otimizada */
-$('btnMandGr').onclick = async () => {
-  const b = $('btnMandGr'), ps = grandes().filter(p => p.cod);
-  if (!ps.length) { b.textContent = 'Nenhum grande com código'; setTimeout(() => { b.textContent = 'Mandar grandes pro Claude'; }, 2500); return; }
-  const t = 'Pacotes grandes ' + new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' (' + ps.length + '): ' +
-    ps.map(p => p.cod + ' ' + POS[posDe(p)]).join(' · ');
-  try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado: cole no Claude'; }
-  catch (e) { prompt('Copie e cole no Claude:', t); }
-  setTimeout(() => { b.textContent = 'Mandar grandes pro Claude'; }, 3500);
+  const b = $('btnCopGr'), ps = grandes();
+  if (!ps.length) { b.textContent = 'Nenhum grande bipado'; setTimeout(() => { b.textContent = 'Copiar números'; }, 2500); return; }
+  const t = ps.map(p => p.seq + ' - ' + (posDe(p) === 'F' ? 'frente' : 'atrás')).join('\n');
+  try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado: ' + ps.length + (ps.length === 1 ? ' número' : ' números'); }
+  catch (e) { try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e2) { if (e2 && e2.name === 'AbortError') return; } prompt('Copie os números:', t); }
+  setTimeout(() => { b.textContent = 'Copiar números'; }, 3500);
 };
 
 /* ---------- PDF ---------- */
