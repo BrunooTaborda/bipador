@@ -492,6 +492,13 @@ function inicioCasa(p) {
   return ini;
 }
 function monteAviso(p) { const m = monteDe(inicioCasa(p)); return monteDe(p.seq) !== m ? m : null; }
+/* 12/12: monte fechado = todos os pacotes que vão nesse monte (casa que começa nele inclusive) já bipados → "monte do 10 fechado, ensacar" */
+function monteFechado(p) {
+  if (!S.rota || contar() === S.rota.pacotes.length) return null;   // tudo bipado: a festa já fala
+  const m = monteDe(inicioCasa(p));
+  return S.rota.pacotes.every(q => S.bip[idDe(q)] || monteDe(inicioCasa(q)) !== m) ? m : null;
+}
+const ensacar = p => { const m = monteFechado(p); return m == null ? null : { msg: 'Monte do ' + m + ' fechado · ENSACAR', voz: ', monte do ' + m + ' fechado, ensacar' }; };
 function mostrar(tipo, rot, num, cod, msg, end, p) {
   atual = (tipo === 'ok' || tipo === 'grande') && p ? p : null;
   $('res').className = 'res ' + tipo; pintaChave();
@@ -529,8 +536,9 @@ function processar(txt, origem) {
   const mt = monteAviso(p), noMonte = mt != null ? ', colocar pacote no monte do ' + mt : '';
   if (S.bip[id]) { mostrar('dup', 'Sequência', String(p.seq), cod + extra(), 'Pacote já bipado' + (mt != null ? ' · monte do ' + mt : ''), p.end); bipe('dup'); falar('já bipado, ' + p.seq + noMonte); anotar(p.seq, 'dup'); return; }
   S.bip[id] = Date.now(); salvar();
-  mostrar('ok', 'Sequência', String(p.seq), cod + extra(), mt != null ? 'Colocar no monte do ' + mt : origem === 'manual' ? 'Confirmado na mão' : '', p.end, p);
-  bipe('ok'); falar(String(p.seq) + noMonte); anotar(p.seq, 'ok'); render();
+  const ens = ensacar(p);
+  mostrar('ok', 'Sequência', String(p.seq), cod + extra(), [mt != null ? 'Colocar no monte do ' + mt : origem === 'manual' ? 'Confirmado na mão' : '', ens ? ens.msg : ''].filter(Boolean).join(' · '), p.end, p);
+  bipe('ok'); falar(String(p.seq) + noMonte + (ens ? ens.voz : '')); anotar(p.seq, 'ok'); render();
   if (contar() === S.rota.pacotes.length) setTimeout(() => { mostrar('ok', 'Tudo bipado', String(contar()), 'de ' + S.rota.pacotes.length + ' pacotes', 'Copie a contagem em Faltam', ''); festa(contar()); setTimeout(() => falar('tudo bipado! parabéns'), 1900); }, 1200);
 }
 
@@ -727,7 +735,7 @@ function lista() {
     btn.onclick = () => {
       if (feito) { delete S.bip[idDe(p)]; salvar(); render(); }
       else if (p.cod) processar(p.cod, 'manual');
-      else { const mt = monteAviso(p); S.bip[idDe(p)] = Date.now(); salvar(); mostrar('ok', 'Sequência', String(p.seq), '', mt != null ? 'Colocar no monte do ' + mt : 'Confirmado na mão', p.end, p); bipe('ok'); falar(String(p.seq) + (mt != null ? ', colocar pacote no monte do ' + mt : '')); anotar(p.seq, 'ok'); render(); }
+      else { const mt = monteAviso(p); S.bip[idDe(p)] = Date.now(); salvar(); const ens = ensacar(p); mostrar('ok', 'Sequência', String(p.seq), '', (mt != null ? 'Colocar no monte do ' + mt : 'Confirmado na mão') + (ens ? ' · ' + ens.msg : ''), p.end, p); bipe('ok'); falar(String(p.seq) + (mt != null ? ', colocar pacote no monte do ' + mt : '') + (ens ? ens.voz : '')); anotar(p.seq, 'ok'); render(); }
       $('busca').value = ''; lista(); $('busca').focus();
     };
     d.append(s, t, btn); L.append(d);
