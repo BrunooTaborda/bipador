@@ -14,7 +14,8 @@ const SITE = 'https://claude.ai/artifact/1NStSSUb67C6se62rHg4Z5';
 const $ = id => document.getElementById(id);
 const enc = v => (v < 0 ? 'm' : '') + Math.abs(v).toFixed(7).replace('.', 'd');
 let melhor = null, watch = null, timer = null;
-function abrir(){ if (!melhor) return; if (watch !== null) navigator.geolocation.clearWatch(watch); location.href = SITE + '#g-' + enc(melhor.latitude) + 'x' + enc(melhor.longitude); }
+let aberto = false;   // 13/12: abre UMA vez só (antes o timer de 12 s reabria o site no meio da nota e apagava o que ele digitava)
+function abrir(){ if (!melhor || aberto) return; aberto = true; clearTimeout(timer); if (watch !== null) navigator.geolocation.clearWatch(watch); location.href = SITE + '#g-' + enc(melhor.latitude) + 'x' + enc(melhor.longitude); }
 function pegar(){
   $('msg').textContent = 'Pegando a localização…'; $('acc').textContent = ''; $('ir').hidden = true; $('denovo').hidden = true; melhor = null;
   if (!navigator.geolocation){ $('msg').textContent = 'Este navegador não dá localização.'; return; }
@@ -29,7 +30,7 @@ function pegar(){
   }, {enableHighAccuracy: true, maximumAge: 0, timeout: 30000});
   clearTimeout(timer); timer = setTimeout(() => { if (melhor) abrir(); }, 12000);   // 12 s: usa a melhor que tiver
 }
-$('ir').onclick = abrir; $('denovo').onclick = pegar;
+$('ir').onclick = abrir; $('denovo').onclick = () => { aberto = false; pegar(); };
 $('nota').onclick = () => { location.href = SITE + '#nota'; };
 pegar();
 </script></body></html>
