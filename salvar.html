@@ -1,0 +1,519 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Salvar Geo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: uma tela por vez, botões grandes para o polegar. Início = 2 botões; cada etapa = 1 pergunta. */
+:root{
+  --bg:#f3f5f4; --card:#ffffff; --fg:#17201d; --muted:#5b6762; --line:#d6ddda;
+  --accent:#0b6e4f; --accent-fg:#ffffff; --nota:#185fa5; --nota-fg:#ffffff; --pin:#d9480f;
+  --warn-bg:#fff4e0; --warn-fg:#8a4b00; --ok-bg:#e3f4ec; --ok-fg:#0b5a40; --new-bg:#fde9df; --new-fg:#a33a0b; --field:#fbfcfb;
+  --f-head:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101614; --card:#18211e; --fg:#e7eeeb; --muted:#9aa8a2; --line:#2c3833;
+  --accent:#3fbf8e; --accent-fg:#06231a; --nota:#6aa9ec; --nota-fg:#071a2e; --pin:#ff8a4c;
+  --warn-bg:#3a2a10; --warn-fg:#ffcf8a; --ok-bg:#163a2c; --ok-fg:#8fe0bd; --new-bg:#3d2116; --new-fg:#ffb48c; --field:#121a17; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101614; --card:#18211e; --fg:#e7eeeb; --muted:#9aa8a2; --line:#2c3833;
+  --accent:#3fbf8e; --accent-fg:#06231a; --nota:#6aa9ec; --nota-fg:#071a2e; --pin:#ff8a4c;
+  --warn-bg:#3a2a10; --warn-fg:#ffcf8a; --ok-bg:#163a2c; --ok-fg:#8fe0bd; --new-bg:#3d2116; --new-fg:#ffb48c; --field:#121a17; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:18px;line-height:1.4;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 32px}
+.wrap{max-width:480px;margin:0 auto}
+.tela{display:flex;flex-direction:column;gap:14px}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.voltar{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;padding:8px 0;min-height:44px;cursor:pointer}
+.passo{color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+h1{font-family:var(--f-head);font-weight:700;font-size:1.9rem;margin:0;line-height:1.1;text-wrap:balance}
+p{margin:0}
+.muted{color:var(--muted);font-size:.95rem}
+button{font:inherit;cursor:pointer}
+.big{border:0;border-radius:18px;font-family:var(--f-head);font-weight:700;font-size:1.6rem;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%}
+.big small{font-family:var(--f-body);font-weight:500;font-size:.95rem;opacity:.9}
+.big.geo{background:var(--accent);color:var(--accent-fg)}
+.big.nota{background:var(--nota);color:var(--nota-fg)}
+.btn{border:0;border-radius:14px;min-height:56px;padding:12px 16px;font-family:var(--f-head);font-weight:700;font-size:1.3rem;width:100%;background:var(--accent);color:var(--accent-fg)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sec{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+.lnk{background:none;border:0;color:var(--accent);text-decoration:underline;text-underline-offset:3px;padding:10px 0;min-height:44px;text-align:left;font-weight:500}
+input,textarea{width:100%;font:inherit;font-size:19px;color:var(--fg);background:var(--field);border:1.5px solid var(--line);border-radius:12px;padding:14px}
+textarea{min-height:110px;resize:vertical}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px}
+.gpsbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.gpsbox .num{font-variant-numeric:tabular-nums;font-weight:600;font-size:1.05rem;word-break:break-all}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--accent)}
+@media (prefers-reduced-motion:no-preference){.dot.busy{animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}}
+.res{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.res button{display:grid;grid-template-columns:26px 1fr;gap:8px;text-align:left;background:none;border:0;border-top:1px solid var(--line);min-height:64px;padding:12px 14px;color:var(--fg)}
+.res button:first-child{border-top:0}
+.res button:active{background:var(--ok-bg)}
+.res .t{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.res .m{display:block;font-size:.85rem;color:var(--muted);font-weight:400}
+.res .cam{display:block;font-size:.8rem;color:var(--accent);font-weight:600}
+.casa{background:var(--ok-bg);color:var(--ok-fg);border-radius:12px;padding:12px 14px;font-weight:600;overflow-wrap:anywhere}
+.row{display:grid;grid-template-columns:1fr 110px;gap:10px}
+.row>div{min-width:0}
+label{display:block;font-weight:600;font-size:.95rem;margin-bottom:4px}
+.foto img,.chfoto{width:100%;max-height:220px;object-fit:cover;}
+#chFoto{height:160px;max-height:160px}   /* 13/12: altura fixa, a foto carregando não empurra o campo da nota */
+.foto img,.chfoto{border-radius:12px;border:1px solid var(--line);display:block}
+.msg{padding:12px 14px;border-radius:12px;font-size:.95rem}
+.msg.warn{background:var(--warn-bg);color:var(--warn-fg)}
+.feito{align-items:center;text-align:center;padding-top:40px}
+.check{width:96px;height:96px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.rodape{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.fila{background:var(--warn-bg);color:var(--warn-fg);border-radius:99px;padding:4px 12px;font-size:.85rem;font-weight:600}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px}
+li{padding:12px 14px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+li:first-child{border-top:0}
+li>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.addr{font-weight:600;overflow-wrap:anywhere}
+.meta{font-size:.85rem;color:var(--muted)}
+.thumb{width:52px;height:52px;object-fit:cover;border-radius:8px;flex:none}
+.pill{font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:99px;align-self:flex-start;text-transform:uppercase;letter-spacing:.04em}
+.pill.nova{background:var(--new-bg);color:var(--new-fg)}
+.pill.banco{background:var(--ok-bg);color:var(--ok-fg)}
+.pill.fila{background:var(--warn-bg);color:var(--warn-fg)}
+.del{background:none;border:1px solid var(--pin);color:var(--pin);border-radius:8px;padding:4px 10px;font-size:.85rem;align-self:flex-start;margin-top:4px}
+</style>
+
+</head><body>
+<div class="wrap">
+
+  <!-- INÍCIO -->
+  <section class="tela" id="t-home">
+    <div class="topo"><h1>Salvar Geo</h1><span class="fila" id="filaPill" hidden></span></div>
+    <button class="big geo" id="goGeo" type="button">Salvar geo<small>localização + nota</small></button>
+    <button class="big nota" id="goNota" type="button">Salvar nota<small>a geo já está certa</small></button>
+    <button class="btn sec" id="goVer" type="button" style="min-height:64px">Ver casa<span class="muted" style="display:block;font-family:var(--f-body);font-weight:500;font-size:.9rem">foto, nota e mapa de uma casa</span></button>
+    <div class="rodape">
+      <span class="muted" id="diaInfo">Carregando a lista do dia…</span>
+      <button class="lnk" id="goHist" type="button">Ver salvas</button>
+    </div>
+    <a class="lnk" href="https://claude.ai/artifact/2xokpavhJERfrsDLvYofua" target="_blank" rel="noopener" style="align-self:center">Como usar (vídeo)</a>
+    <div class="msg warn" id="homeMsg" hidden></div>
+  </section>
+
+  <!-- PASSO: LOCALIZAÇÃO -->
+  <section class="tela" id="t-gps" hidden>
+    <div class="topo"><button class="voltar" type="button" data-volta>‹ Voltar</button><span class="passo" data-passo></span></div>
+    <h1>Onde você está</h1>
+    <div class="gpsbox"><span class="dot busy" id="gpsDot"></span><span id="gpsTxt">Pegando sua localização…</span><span class="num" id="gpsNum"></span></div>
+    <button class="btn" id="gpsOk" type="button" disabled>Usar esta localização</button>
+    <button class="lnk" id="gpsDeNovo" type="button">Pegar de novo</button>
+    <div id="colarBox" hidden>
+      <label for="geoTxt">Cole a geo aqui</label>
+      <div style="display:flex;gap:8px">
+        <input id="geoTxt" inputmode="text" autocomplete="off" placeholder="-29.48163, -51.99106" style="flex:1;min-width:0">
+        <button class="btn" id="btnColar" type="button" style="width:auto;padding:0 18px">Colar</button>
+      </div>
+      <p class="muted" style="margin-top:6px">Abrindo pelo atalho "Salvar Geo" do iPhone, a geo já vem copiada. Ou no Maps: segure o dedo na casa e toque nos números.</p>
+    </div>
+    <button class="lnk" id="abrirColar" type="button">Colar do Google Maps</button>
+  </section>
+
+  <!-- PASSO: QUAL CASA -->
+  <section class="tela" id="t-casa" hidden>
+    <div class="topo"><button class="voltar" type="button" data-volta>‹ Voltar</button><span class="passo" data-passo></span></div>
+    <h1>Qual casa?</h1>
+    <input id="q" type="search" placeholder="Rua ou número: cinco 24" autocomplete="off">
+    <div class="res" id="res"></div>
+    <button class="lnk" id="goNovo" type="button">Não está na lista</button>
+  </section>
+
+  <!-- PASSO: ENDEREÇO NOVO -->
+  <section class="tela" id="t-novo" hidden>
+    <div class="topo"><button class="voltar" type="button" data-volta>‹ Voltar</button><span class="passo" data-passo></span></div>
+    <h1>Endereço novo</h1>
+    <div class="row">
+      <div><label for="rua">Rua</label><input id="rua" list="ruas" placeholder="Rua Cinco"><datalist id="ruas"></datalist></div>
+      <div><label for="num">Número</label><input id="num" inputmode="numeric" placeholder="24"></div>
+    </div>
+    <button class="btn" id="novoOk" type="button" disabled>Continuar</button>
+  </section>
+
+  <!-- PASSO: NOTA E FOTO -->
+  <section class="tela" id="t-nota" hidden>
+    <div class="topo"><button class="voltar" type="button" data-volta>‹ Voltar</button><span class="passo" data-passo></span></div>
+    <h1 id="notaTit">Alguma nota?</h1>
+    <div class="casa" id="casaSel"></div>
+    <img class="chfoto" id="chFoto" alt="Foto já salva desta casa" hidden>
+    <textarea id="nota" placeholder="Casa verde, portão preto"></textarea>
+    <div class="foto" id="fotoArea" hidden>
+      <input type="file" id="fotoIn" accept="image/*" capture="environment" hidden>
+      <button class="btn sec" id="btnFoto" type="button">Tirar foto da casa</button>
+      <div id="fotoPrev" hidden style="display:flex;flex-direction:column;gap:4px;margin-top:8px"><img id="fotoImg" alt="Foto que vai ser salva"><button class="lnk" id="fotoX" type="button">Remover foto</button></div>
+    </div>
+    <button class="btn" id="salvar" type="button" style="margin-top:28px">Salvar</button>
+  </section>
+
+  <!-- FEITO -->
+  <section class="tela feito" id="t-feito" hidden>
+    <div class="check"><svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="var(--accent-fg)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <h1 id="feitoTit">Salvo</h1>
+    <p class="muted" id="feitoTxt"></p>
+    <button class="btn" id="denovo" type="button">Voltar ao início</button>
+  </section>
+
+  <!-- VER CASA: busca -->
+  <section class="tela" id="t-ver" hidden>
+    <div class="topo"><button class="voltar" type="button" data-volta>‹ Voltar</button></div>
+    <h1>Ver casa</h1>
+    <input id="qv" type="search" placeholder="Rua e número: zart 1116" autocomplete="off">
+    <p class="muted" id="verInfo"></p>
+    <div class="res" id="resv"></div>
+  </section>
+
+  <!-- VER CASA: detalhe -->
+  <section class="tela" id="t-verc" hidden>
+    <div class="topo"><button class="voltar" type="button" data-volta>‹ Voltar</button></div>
+    <h1 id="vcTit"></h1>
+    <a id="vcFotoLink" target="_blank" rel="noopener" hidden><img class="chfoto" id="vcFoto" alt="Foto da casa" style="max-height:none"></a>
+    <p class="muted" id="vcFotoInfo"></p>
+    <div class="casa" id="vcNota" hidden></div>
+    <a class="btn" id="vcMaps" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none" hidden>Abrir no Maps</a>
+    <p class="muted" id="vcSemGeo" hidden>Sem geo salva para esta casa.</p>
+  </section>
+
+  <!-- SALVAS -->
+  <section class="tela" id="t-hist" hidden>
+    <div class="topo"><button class="voltar" type="button" data-volta>‹ Voltar</button></div>
+    <h1>Salvas</h1>
+    <p class="muted">"Nova" espera você aprovar na planilha de ajustes.</p>
+    <ul id="lista"></ul>
+    <p class="muted" id="vazio">Nada salvo ainda.</p>
+  </section>
+</div>
+
+<script>
+const RUAS = ["1º de Setembro", "A", "A 35", "Abraão", "Agripio Rodrigues da Silva", "Alberto Lenz", "Albino Gontran Arruda", "Albino Korndorfer", "Alcides Pacheco dos Santos", "Alfredo Germano Baum", "Aline Teixeira da Silva", "Alvaro Mello", "Amália Schweiger", "América Latina", "Ana Maria Schuller Azambuja", "Antônia da Silva Machado", "Antônio Francisco da Silva", "Antônio Jorge da Silva", "Antônio Silvestre Arenhart", "Arcelo Griebeler", "Argentina", "Arlindo Botega", "Armindo Auler", "Armindo Bottega", "Armindo Ferrari", "Arnaldo Sbaraini", "Arno José Kramer", "Arnoldo Uhry", "Assela Johann", "Augusto Dorst", "Av Maria H Barzotto", "Avenida Beira Rio", "Avenida Benjamin Constant", "Avenida Brasil", "Avenida Henrique Stein Filho", "Avenida João Alberto Schmidt", "Balduino Drexler", "Bela Vista", "Benno José Zart", "Bernardino Pinto", "Bertholdo Sauter", "Bolívia", "Bom Jesus", "Boqueirao Do Leao", "BRASILINO COUTINHO", "Braulino dos Santos Costa", "C", "Canadá", "Candido de Bairros", "Carlos Alfredo Koefender", "Celestrina de Freitas Padilha", "Celson Antônio Horn", "Central", "Chile", "Cinco", "Colômbia", "Cristiano Grun", "D", "da Divisa", "da Felicidade", "da Mata", "Danilo Antonio Calvi", "das Bergamoteiras", "das Caneleiras", "das Cerejeiras", "das das Macieiras", "das Jaboticabeiras", "das Laranjeiras", "das Macieiras", "das Nogueiras", "das Oliveiras", "das Pereiras", "Delfino dos Santos Costa", "Dez lote 34", "Dezenove de Abril", "Diamante", "Dois", "Dois Irmãos", "Donga de Menezes", "Dorval dos Santos Silveira", "Dorvalino Lopes de Souza", "Dorvalino Rodrigues", "dos Araçás", "dos Ipês", "dos Jacarandás", "dos Louros", "dos Pessegueiros", "dos Pinheiros", "dos Plátanos", "Dos Quinze", "Doutor Dalton De Bem Stumpf", "Doutor Thomaz Assumpção Pereira", "Doze de Outubro", "Egidio Alberto Dexheimer", "Eleolino Domingos Zagonel", "Elir Léo Bohrer", "Elisabetha Eggers", "Elsira Schonhorst", "Emílio Haas", "Erico Verissimo", "Erna Bücker", "Estácio de Sá", "Ethel Maria Mallmann", "Eugenia Christ", "Eva da S Rodrigues", "Francelino Borges Padilha", "Francisco Franco da Cruz", "Frederico Guilherme Schlabitz", "Frederico Henrique Delbrugge", "Fredolino Bernstein", "Giuseppe Garibaldi", "Graciliano Ramos", "Guilherme Henrique Matte", "Guilhermina Bücker", "Heini Eraldo Bellim", "Heley de Abreu Silva Batista", "Henrique C Becker", "Henrique Otto Scherer", "Ibiaçú", "Igrejinha", "Ireno Ferreira França", "Irma Kramer", "Irmando R Weisheimer", "Isaque", "Itajaí", "J", "Jacó", "Jandir Araújo", "João Avelino Maria", "João de Deus Maria", "João Fernando Schneider", "João Pretto", "João Sebastiany", "João Telino", "João Weiler Klein", "Leopoldo Schonhorst", "Luisa Stein", "Luiz Gaspar Jung", "M J", "Manacá-da-Serra", "Manoel Claudino Vicente", "Maria Francisca dos Santos", "Maria Francisca Dutra", "Maria Joana de Freitas", "Maria José Rodrigues", "Maria Lia Feldens", "Maria Oraides da Rocha", "Miguel Arenhart", "Miguel Arenhart  B Jardim do Cedro", "Nelson Eckhardt", "Nicolau A Junges", "Nossa Senhora da Conceição", "nossa senhora de fatima", "Nove de Setembro", "Octavio Trierweiler", "Odilo Becker", "Olímpio Berté", "Oralino Francisco da Silveira", "Osmarina Wendt", "Oswaldo Mathias Ely", "Outra", "Padre Benno Muller", "Padre Roberto Landell De Moura", "Paraguai", "Paulino Geraldo da Rosa", "Paulo Bizarro", "Paulo J Schlabitz", "Paulo Silomar Mota", "Pedro Krug", "Pedro Theobaldo Breidenbach", "Peru", "Pompilho Leandro da Rosa", "Professor Dinizar Fermiano Becker", "Professor Helmuth Martin Rother", "Professor Theobaldo Dick", "Quatro", "Rafael Machado de Oliveira", "República dos Palmares", "Rio Grande Do Norte", "Rodovia BR-386", "Rodovia ERS-130", "Roque Biasu dos Santos", "Ruy de Moraes Azambuja", "Santo Antoninho", "Selma Weisheimer", "Sete", "Silva Jardim", "Simon Bolivar", "Simão Romeu Walker", "Souza Júnior", "São João Bosco", "São Leopoldo", "T", "Teste", "Tomé de Souza", "Travessa Assex", "Travessa Jachetti", "Travessa João Capitani", "Travessa SAIDAN", "Três", "Uruguai", "Venancio Aires", "Wendelino Coletti", "Werner Schonhorst", "Willi Johann", "Wilson Martinez Laguna", "Xenophontes Martinez", "Zumbi"];
+const $ = id => document.getElementById(id);
+const LAJ = [-29.467, -51.961];
+/* 13/12: versão do GitHub — o banco é a Planilha Google do Bruno (Apps Script). Qualquer pessoa com o link salva, sem login. */
+const API = 'https://script.google.com/macros/s/AKfycbxY1wKQaAnoqA52JKosgK2fzQ3yMVvcdWgcrLBNQcM4WN4M0uQ3YIhY-PVDE9dUdyDn/exec';
+let idb = null, online = false;
+const api = async (corpo) => { const r = await fetch(API, {method: 'POST', body: JSON.stringify(corpo)}); const j = await r.json(); if (!j.ok) throw {code: j.erro || 'erro'}; return j; };
+const fotoUrl = id => !id ? null : /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id) ? null : `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1280`;
+const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+let modo = 'geo', geo = null, casa = null, fotoBlob = null;
+let DIA = [], FOTOS = {}, FILA = [], DOCS = [], enviando = false;
+$('ruas').innerHTML = RUAS.map(r => `<option value="${r.replace(/"/g,'&quot;')}">`).join('');
+const norm = s => (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const chaveSolta = (rua, num) => norm(rua).replace(/^(r|rua|av|avenida|travessa|tv) /, '') + '|' + norm(String(num));
+
+/* ---------- navegação ---------- */
+const TELAS = ['t-home','t-gps','t-casa','t-novo','t-nota','t-feito','t-hist','t-ver','t-verc'];
+let pilha = ['t-home'];
+function ir(id, empilhar = true){
+  TELAS.forEach(t => $(t).hidden = t !== id);
+  if (empilhar) pilha.push(id);
+  const passos = modo === 'geo' ? {'t-gps':1,'t-casa':2,'t-novo':2,'t-nota':3} : {'t-casa':1,'t-novo':1,'t-nota':2};
+  const tot = modo === 'geo' ? 3 : 2;
+  document.querySelectorAll('[data-passo]').forEach(el => el.textContent = passos[id] ? `Passo ${passos[id]} de ${tot}` : '');
+  window.scrollTo(0, 0);
+}
+function voltar(){ pilha.pop(); const id = pilha[pilha.length - 1] || 't-home'; if (id === 't-home') reset(); ir(id, false); }
+document.querySelectorAll('[data-volta]').forEach(b => b.addEventListener('click', voltar));
+function reset(){
+  pilha = ['t-home']; geo = null; casa = null; fotoBlob = null;
+  $('nota').value = ''; $('q').value = ''; $('rua').value = ''; $('num').value = ''; $('geoTxt').value = '';
+  $('fotoIn').value = ''; $('fotoPrev').hidden = true; $('btnFoto').textContent = 'Tirar foto da casa';
+  $('colarBox').hidden = true; $('abrirColar').hidden = false;
+}
+$('goGeo').addEventListener('click', () => { reset(); modo = 'geo'; ir('t-gps'); pegarGps(); });
+$('goNota').addEventListener('click', () => { reset(); modo = 'nota'; abrirCasa(); });
+$('goHist').addEventListener('click', () => { ir('t-hist'); renderHist(); });
+$('denovo').addEventListener('click', () => { reset(); ir('t-home', false); });
+
+/* ---------- passo: localização ---------- */
+function distKm(a, b){ const R=6371,t=Math.PI/180,dLa=(b[0]-a[0])*t,dLo=(b[1]-a[1])*t; const h=Math.sin(dLa/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+function setGeo(lat, lon, origem, precisao){
+  geo = {lat, lon, origem, precisao: precisao ?? null};
+  $('gpsDot').className = 'dot on';
+  const km = distKm(LAJ, [lat, lon]);
+  $('gpsTxt').textContent = km > 30 ? `Atenção: fica a ${Math.round(km)} km de Lajeado` : (precisao ? (precisao > 40 ? `Precisão fraca (±${Math.round(precisao)} m). Pegue de novo se puder.` : `Precisão ±${Math.round(precisao)} m`) : 'Geo colada');
+  $('gpsNum').textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+  $('gpsOk').disabled = false;
+}
+const gpsOff = { get(){ try { return localStorage.getItem('gps-off') === '1'; } catch(e){ return false; } }, set(v){ try { v ? localStorage.setItem('gps-off','1') : localStorage.removeItem('gps-off'); } catch(e){} } };
+function modoColar(){
+  $('gpsDot').className = 'dot'; $('gpsTxt').textContent = 'Toque no campo abaixo e escolha Colar.'; $('gpsNum').textContent = '';
+  $('colarBox').hidden = false; $('abrirColar').hidden = true; $('gpsDeNovo').textContent = 'Tentar o GPS do site';
+}
+function pegarGps(forcar){
+  geo = null; $('gpsOk').disabled = true;
+  if (gpsOff.get() && !forcar) return modoColar();   // este celular não libera GPS no site: vai direto para colar (atalho do iPhone copia a geo)
+  $('gpsDot').className = 'dot busy'; $('gpsTxt').textContent = 'Pegando sua localização…'; $('gpsNum').textContent = '';
+  const falhou = () => { gpsOff.set(true); modoColar(); $('gpsTxt').textContent = 'O iPhone não libera o GPS aqui. Cole a geo (do atalho ou do Maps).'; };
+  if (!navigator.geolocation) return falhou();
+  try { navigator.geolocation.getCurrentPosition(p => { gpsOff.set(false); setGeo(p.coords.latitude, p.coords.longitude, 'gps', p.coords.accuracy); }, falhou, {enableHighAccuracy:true, timeout:15000, maximumAge:0}); }
+  catch(e){ falhou(); }
+}
+function parseGeo(t){
+  t = (t||'').trim();
+  let m = t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || t.match(/[?&](?:q|query|ll)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
+  if (!m) m = t.match(/(-?\d{1,3}[.,]\d{3,})[\s;,]+(-?\d{1,3}[.,]\d{3,})/);
+  if (!m) return null;
+  const a = parseFloat(m[1].replace(',','.')), b = parseFloat(m[2].replace(',','.'));
+  return (Math.abs(a) > 90 || Math.abs(b) > 180) ? null : [a, b];
+}
+$('geoTxt').addEventListener('input', () => { const p = parseGeo($('geoTxt').value); if (p) setGeo(p[0], p[1], 'colada'); else if ($('geoTxt').value.trim()) { $('gpsOk').disabled = true; $('gpsTxt').textContent = 'Não entendi. Formato: -29.48163, -51.99106'; } });
+$('abrirColar').addEventListener('click', () => { $('colarBox').hidden = false; $('abrirColar').hidden = true; $('geoTxt').focus(); });
+$('gpsDeNovo').addEventListener('click', () => pegarGps(true));
+$('btnColar').addEventListener('click', async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    $('geoTxt').value = t; $('geoTxt').dispatchEvent(new Event('input'));
+  } catch(e){
+    $('geoTxt').focus();
+    $('gpsTxt').textContent = 'O iPhone não deixou o botão ler a cópia. Toque no campo e escolha Colar.';
+  }
+});
+/* Atalho do iPhone abre o site com a geo no link: #g-m29d4816456xm51d9910583 (m = menos, d = ponto, x = separa lat/lon) */
+function geoDoHash(h){
+  const m = (h || '').match(/^#g-(m?)(\d{1,3})d(\d+)x(m?)(\d{1,3})d(\d+)$/i);
+  if (!m) return null;
+  const lat = (m[1] ? -1 : 1) * parseFloat(m[2] + '.' + m[3]), lon = (m[4] ? -1 : 1) * parseFloat(m[5] + '.' + m[6]);
+  return (Math.abs(lat) > 90 || Math.abs(lon) > 180) ? null : [lat, lon];
+}
+function geoDoAtalho(){
+  if (/^#nota$/i.test(location.hash)){   // atalho "Salvar Nota": abre direto em Salvar nota
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    reset(); modo = 'nota'; abrirCasa(); return;
+  }
+  const g = geoDoHash(location.hash); if (!g) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+  /* 13/12: link de geo repetido (a página do GitHub reabria) enquanto ele já está escolhendo casa/digitando nota = ignora, não apaga o que digitou */
+  if (modo === 'geo' && geo && pilha.length > 1 && distKm([geo.lat, geo.lon], g) < 0.1) return;
+  reset(); modo = 'geo'; setGeo(g[0], g[1], 'atalho'); abrirCasa();
+}
+window.addEventListener('hashchange', geoDoAtalho);
+$('gpsOk').addEventListener('click', () => { if (geo) abrirCasa(); });
+
+/* ---------- passo: qual casa ---------- */
+const ORD = {'🔴':0,'🟡':1,'🟢':2,'':3};
+function fotoDe(e){ return FOTOS[e.k] || FOTOS[chaveSolta(e.rua, e.numero)] || null; }
+function abrirCasa(){ ir('t-casa'); $('q').value = ''; buscar(); }
+function buscar(){
+  const q = norm($('q').value), box = $('res');
+  let lista;
+  if (!q) lista = [...DIA].sort((a,b) => ORD[a.emoji]-ORD[b.emoji]).slice(0, 10);
+  else { const toks = q.split(' '); lista = DIA.filter(e => { const h = ' ' + norm(e.texto + ' ' + e.bairro) + ' '; return toks.every(t => /^\d+$/.test(t) ? h.includes(' ' + t + ' ') : h.includes(t)); }).slice(0, 12); }
+  box.innerHTML = ''; box.hidden = !lista.length;
+  for (const e of lista){
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = '<span></span><span class="t"><span class="x"></span><span class="m"></span></span>';
+    b.children[0].textContent = e.emoji || '•';
+    b.querySelector('.x').textContent = e.texto;
+    b.querySelector('.m').textContent = `${(e.transp||[]).join(' + ') || 'entrega'} · ${e.pacotes} pct` + (e.bairro ? ` · ${e.bairro}` : '');
+    if (fotoDe(e)){ const c = document.createElement('span'); c.className = 'cam'; c.textContent = 'tem foto'; b.querySelector('.t').appendChild(c); }
+    b.addEventListener('click', () => { casa = {rua: e.rua, numero: e.numero, texto: e.texto, fonte: 'lista', chave: e.k, nota: e.nota, foto: fotoDe(e)}; abrirNota(); });
+    box.appendChild(b);
+  }
+  $('goNovo').textContent = !DIA.length ? 'Sem lista hoje: digitar o endereço' : (q && !lista.length ? 'Não achei na lista: digitar o endereço' : 'Não está na lista');
+}
+$('q').addEventListener('input', buscar);
+$('goNovo').addEventListener('click', () => {
+  const m = $('q').value.trim().match(/^(.*?)[\s,]+(\d+[a-zA-Z]?)$/);
+  if (m){ $('rua').value = m[1]; $('num').value = m[2]; } else if ($('q').value.trim()) $('rua').value = $('q').value.trim();
+  ir('t-novo'); novoCheck(); $('rua').focus();
+});
+function novoCheck(){ $('novoOk').disabled = !($('rua').value.trim() && $('num').value.trim()); }
+['rua','num'].forEach(id => $(id).addEventListener('input', novoCheck));
+$('novoOk').addEventListener('click', () => { casa = {rua: $('rua').value.trim(), numero: $('num').value.trim().toUpperCase(), texto: '', fonte: 'novo', chave: ''}; abrirNota(); });
+
+/* ---------- passo: nota e foto ---------- */
+/* 13/12: no Android, tocar no campo da nota às vezes acionava o Salvar (a tela mexe quando abre o teclado/carrega a foto).
+   Salvar só vale 0,8 s depois de abrir a tela, ou de tocar na nota. */
+let travaSalvar = 0; const travar = () => { travaSalvar = Date.now(); };
+['focus','pointerdown','touchstart'].forEach(ev => $('nota').addEventListener(ev, travar));
+function abrirNota(){
+  ir('t-nota'); travar();
+  $('notaTit').textContent = modo === 'nota' ? 'Qual a nota?' : 'Alguma nota?';
+  $('casaSel').textContent = casa.texto || `${casa.rua}, ${casa.numero}`;
+  $('nota').placeholder = casa.nota ? `Já tem: ${casa.nota.replace(/^OBS:\s*/,'')}` : 'Casa verde, portão preto';
+  $('chFoto').hidden = !fotoUrl(casa.foto); if (fotoUrl(casa.foto)){ $('chFoto').onerror = () => { $('chFoto').hidden = true; }; $('chFoto').src = fotoUrl(casa.foto); }
+  notaCheck();
+}
+function notaCheck(){
+  const tem = $('nota').value.trim();
+  $('salvar').disabled = modo === 'nota' && !tem;
+  $('salvar').textContent = modo === 'nota' ? 'Salvar nota' : (tem || fotoBlob ? 'Salvar' : 'Salvar sem nota');
+}
+$('nota').addEventListener('input', notaCheck);
+async function comprimir(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.72));
+  } finally { URL.revokeObjectURL(url); }
+}
+$('btnFoto').addEventListener('click', () => $('fotoIn').click());
+$('fotoIn').addEventListener('change', async () => {
+  const f = $('fotoIn').files[0]; if (!f) return;
+  try { fotoBlob = await comprimir(f); } catch(e){ fotoBlob = null; return; }
+  $('fotoImg').src = URL.createObjectURL(fotoBlob); $('fotoPrev').hidden = false; $('btnFoto').textContent = 'Tirar outra foto'; notaCheck();
+});
+$('fotoX').addEventListener('click', () => { fotoBlob = null; $('fotoIn').value = ''; $('fotoPrev').hidden = true; $('btnFoto').textContent = 'Tirar foto da casa'; notaCheck(); });
+
+/* ---------- fila no celular (sem sinal) ---------- */
+function abrirIdb(){ return new Promise(ok => { try { const r = indexedDB.open('salvar-geo', 1); r.onupgradeneeded = () => r.result.createObjectStore('fila', {keyPath: 'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch(e){ ok(null); } }); }
+function idbDo(m, fn){ return new Promise((ok, no) => { try { const tx = idb.transaction('fila', m); const r = fn(tx.objectStore('fila')); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); } catch(e){ no(e); } }); }
+const filaPut = it => idbDo('readwrite', st => st.put(it));
+const filaDel = id => idbDo('readwrite', st => st.delete(id));
+const filaAll = () => idbDo('readonly', st => st.getAll());
+const comPrazo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({code: 'timeout'}), ms))]);
+async function enviarItem(it){
+  const r = await comPrazo(api({a: 'salvar', id: it.id, doc: it.doc, foto64: it.foto ? await b64(it.foto) : null}), 60000);
+  if (r.foto){ it.doc.foto = r.foto; FOTOS[it.doc.chave || chaveSolta(it.doc.rua, it.doc.numero)] = r.foto; }
+  setTimeout(carregar, 1500);
+}
+async function atualizarFila(){
+  if (!idb) return;
+  try { FILA = (await filaAll()) || []; } catch(e){ FILA = []; }
+  $('filaPill').hidden = !FILA.length; $('filaPill').textContent = `${FILA.length} esperando sinal`;
+  if (!$('t-hist').hidden) renderHist();
+}
+async function enviarFila(){
+  if (!idb || enviando) return; enviando = true;
+  try { for (const it of ((await filaAll()) || [])){ try { await enviarItem(it); await filaDel(it.id); } catch(e){ break; } } }
+  catch(e){} finally { enviando = false; atualizarFila(); }
+}
+window.addEventListener('online', enviarFila);
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ enviarFila(); aplicarDia(); } });
+setInterval(() => { if (FILA.length) enviarFila(); }, 30000);
+
+/* ---------- salvar ---------- */
+$('salvar').addEventListener('click', async () => {
+  if (Date.now() - travaSalvar < 800) return;
+  if (!casa || (modo === 'geo' && !geo) || (modo === 'nota' && !$('nota').value.trim())) return;
+  const it = { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), foto: fotoBlob, doc: {
+    tipo: modo, rua: casa.rua, numero: casa.numero, texto: casa.texto, fonte: casa.fonte, chave: casa.chave,
+    nota: $('nota').value.trim(), lat: modo === 'geo' ? geo.lat : null, lon: modo === 'geo' ? geo.lon : null,
+    origem: modo === 'geo' ? geo.origem : null, precisao: modo === 'geo' ? geo.precisao : null, criadoEm: new Date().toISOString(), status: 'nova' }};
+  const nome = it.doc.texto || `${it.doc.rua}, ${it.doc.numero}`;
+  $('salvar').disabled = true; $('salvar').textContent = 'Salvando…';
+  let guardado = false;
+  if (idb){ try { await filaPut(it); guardado = true; } catch(e){} }
+  try {
+    await enviarItem(it); if (guardado) await filaDel(it.id);
+    $('feitoTit').textContent = modo === 'nota' ? 'Nota salva' : 'Geo salva'; $('feitoTxt').textContent = nome;
+    ir('t-feito');
+  } catch(err){
+    if (guardado){ $('feitoTit').textContent = 'Guardado no celular'; $('feitoTxt').textContent = `${nome}. Sem sinal agora: envia sozinho quando a internet voltar.`; ir('t-feito'); }
+    else { $('salvar').disabled = false; notaCheck(); alertaHome('Não salvou e este celular não guarda sem sinal. Tente de novo com internet.'); }
+  } finally { atualizarFila(); }
+});
+function alertaHome(t){ $('homeMsg').textContent = t; $('homeMsg').hidden = false; }
+
+/* ---------- ver casa (22/11): foto, nota e geo do banco (aprovadas) + lista do dia; foto ainda não aprovada também aparece ---------- */
+let CASAS = [];
+$('goVer').addEventListener('click', () => { reset(); $('qv').value = ''; ir('t-ver'); buscarVer(); });
+function todasCasas(){
+  // 22/11: só as casas da lista do dia; o banco (CASAS) só completa foto/nota/geo delas
+  const banco = new Map(CASAS.map(c => [c.k, c])), m = new Map();
+  for (const e of DIA){ const b = banco.get(e.k) || {}; m.set(e.k, {k: e.k, texto: e.texto, bairro: e.bairro, nota: e.nota || b.nota, foto: b.foto, lat: e.lat ?? b.lat, lon: e.lon ?? b.lon, emoji: e.emoji}); }
+  for (const c of m.values()) if (!c.foto && FOTOS[c.k]){ c.foto = FOTOS[c.k]; c.fotoNova = true; }   // foto salva no site, ainda não aprovada
+  return [...m.values()];
+}
+function buscarVer(){
+  const q = norm($('qv').value), box = $('resv'), todas = todasCasas();
+  let lista;
+  if (!DIA.length){ $('verInfo').textContent = 'A lista de hoje ainda não chegou.'; $('resv').innerHTML = ''; $('resv').hidden = true; return; }
+  if (!q){ lista = todas.filter(c => c.foto); $('verInfo').textContent = lista.length ? `Casas de hoje com foto (${lista.length}). Ou digite a rua e o número.` : 'Digite a rua e o número de uma casa de hoje.'; }
+  else { const toks = q.split(' '); lista = todas.filter(c => { const h = ' ' + norm(c.texto + ' ' + (c.bairro||'')) + ' '; return toks.every(t => /^\d+$/.test(t) ? h.includes(' ' + t + ' ') : h.includes(t)); }); $('verInfo').textContent = lista.length ? '' : 'Essa casa não está na lista de hoje.'; }
+  lista.sort((a, b) => (b.foto ? 1 : 0) - (a.foto ? 1 : 0)); lista = lista.slice(0, 20);
+  box.innerHTML = ''; box.hidden = !lista.length;
+  for (const c of lista){
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = '<span></span><span class="t"><span class="x"></span><span class="m"></span></span>';
+    b.children[0].textContent = c.foto ? '📷' : (c.emoji || '•');
+    b.querySelector('.x').textContent = c.texto;
+    b.querySelector('.m').textContent = [c.nota ? c.nota.replace(/^OBS:\s*/, '') : '', c.lat != null ? 'tem geo' : 'sem geo'].filter(Boolean).join(' · ');
+    b.addEventListener('click', () => abrirVer(c));
+    box.appendChild(b);
+  }
+}
+$('qv').addEventListener('input', buscarVer);
+function abrirVer(c){
+  ir('t-verc');
+  $('vcTit').textContent = c.texto;
+  $('vcFotoLink').hidden = !c.foto; $('vcFotoInfo').textContent = c.foto ? (c.fotoNova ? 'Foto ainda não aprovada. Toque para ampliar.' : 'Toque na foto para ampliar.') : 'Sem foto desta casa.';
+  if (c.foto && !fotoUrl(c.foto)){ $('vcFotoLink').hidden = true; $('vcFotoInfo').textContent = 'A foto desta casa está só no site antigo (claude.ai).'; }
+  else if (c.foto){ $('vcFotoLink').href = `https://drive.google.com/file/d/${encodeURIComponent(c.foto)}/view`; $('vcFoto').onerror = () => { $('vcFotoLink').hidden = true; $('vcFotoInfo').textContent = 'A foto não abriu agora (sem sinal?).'; }; $('vcFoto').src = fotoUrl(c.foto); }
+  $('vcNota').hidden = !c.nota; $('vcNota').textContent = c.nota || '';
+  const tem = c.lat != null && c.lon != null;
+  $('vcMaps').hidden = !tem; $('vcSemGeo').hidden = tem;
+  if (tem) $('vcMaps').href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lon}`;
+}
+
+/* ---------- salvas ---------- */
+function fmt(iso){ try { return new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(e){ return ''; } }
+function renderHist(){
+  const ul = $('lista'); ul.innerHTML = '';
+  const noSite = new Set(DOCS.map(d => d.id));
+  const todos = [...FILA.filter(it => !noSite.has(it.id)).map(it => ({id: it.id, fila: true, blob: it.foto, v: it.doc})), ...DOCS.map(d => ({id: d.id, v: d.data()}))];
+  $('vazio').hidden = todos.length > 0;
+  for (const d of todos){
+    const v = d.v, li = document.createElement('li'), nova = v.status !== 'no_banco';
+    const src = d.blob ? URL.createObjectURL(d.blob) : fotoUrl(v.foto);
+    if (src){ const im = document.createElement('img'); im.className = 'thumb'; im.alt = 'Foto da casa'; im.loading = 'lazy'; im.src = src; im.onerror = () => im.remove(); li.appendChild(im); }
+    const box = document.createElement('div');
+    box.innerHTML = `<span class="pill ${d.fila ? 'fila' : nova ? 'nova' : 'banco'}">${d.fila ? 'No celular' : nova ? 'Nova' : 'No banco'}</span><span class="addr"></span><span class="meta"></span>`;
+    box.querySelector('.addr').textContent = v.texto || `${v.rua}, ${v.numero}`;
+    box.querySelector('.meta').textContent = (v.lat == null ? 'Só nota' : 'Geo') + (v.nota ? ` · ${v.nota}` : '') + ` · ${fmt(v.criadoEm)}`;
+    if (!d.fila && nova){
+      const b = document.createElement('button'); b.className = 'del'; b.type = 'button'; b.textContent = 'Apagar';
+      b.addEventListener('click', async () => {
+        if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'Toque de novo para apagar'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Apagar'; }, 4000); return; }
+        b.disabled = true;
+        try { await api({a: 'apagar', id: d.id}); DOCS = DOCS.filter(x => x.id !== d.id); renderHist(); } catch(e){ b.disabled = false; b.textContent = 'Não apagou'; }
+      });
+      box.appendChild(b);
+    }
+    li.appendChild(box); ul.appendChild(li);
+  }
+}
+
+/* ---------- lista do dia (some quando vira o dia, horário de Brasília) ---------- */
+let ultimo = null;
+const hojeBR = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Sao_Paulo'}).format(new Date());
+function aplicarDia(){
+  if (!ultimo || ultimo.data !== hojeBR()){ DIA = []; $('diaInfo').textContent = 'Lista de hoje ainda não chegou'; }
+  else { DIA = ultimo.enderecos || []; $('diaInfo').textContent = `Hoje: ${DIA.length} endereços`; }
+  if (!$('t-casa').hidden) buscar();
+  if (!$('t-ver').hidden) buscarVer();
+}
+setInterval(aplicarDia, 60000);
+
+/* ---------- início: lê a planilha (lista do dia, casas, salvas) ---------- */
+async function carregar(){
+  try {
+    const r = await comPrazo(fetch(API + '?a=tudo').then(x => x.json()), 20000);
+    if (!r.ok) throw r;
+    ultimo = r.dia; CASAS = r.casas || [];
+    DOCS = (r.geos || []).map(v => ({id: v.id, data: () => v}));
+    for (const v of r.geos || []) if (v.foto){ FOTOS[chaveSolta(v.rua, v.numero)] = v.foto; if (v.chave) FOTOS[v.chave] = v.foto; }
+    online = true; aplicarDia();
+    if (!$('t-hist').hidden) renderHist();
+    if (!$('t-ver').hidden) buscarVer();
+  } catch(e){ if (!ultimo) $('diaInfo').textContent = 'Lista do dia não carregou (sem sinal?)'; }
+}
+geoDoAtalho();
+$('fotoArea').hidden = false;
+(async () => {
+  idb = await abrirIdb();
+  atualizarFila(); enviarFila();
+  await carregar();
+  setInterval(carregar, 120000);
+})();
+</script>
+</body></html>
