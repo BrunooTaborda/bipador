@@ -214,7 +214,7 @@ input[type=text],input[type=search]{width:100%;font:500 17px var(--f-ui);padding
   <div class="lista" id="listaGr"></div>
   <button class="b pri" id="btnBipGr">Bipar os grandes</button>
   <button class="b big" id="btnCopGr">Copiar números</button>
-  <div class="aviso" style="text-align:center">Depois de bipar tudo: toque em "Bipar os grandes" e bipe cada um ao pôr no carro. Ele fala o número; escolha FRENTE ou ATRÁS (sem tocar, fica ATRÁS). "Copiar números" copia um por linha (ex.: 24 - frente). Mande junto com o PDF do Circuit.</div>
+  <div class="aviso" style="text-align:center">Na hora de bipar: ligue a chave "Grande" no número e escolha FRENTE ou ATRÁS. Ou, depois de bipar tudo: toque em "Bipar os grandes" e bipe cada um ao pôr no carro. Ele fala o número; escolha FRENTE ou ATRÁS (sem tocar, fica ATRÁS). "Copiar números" copia um por linha (ex.: 24 - frente). Mande junto com o PDF do Circuit.</div>
 </section>
 
 <section class="tela" id="t-ajustes" hidden>
@@ -456,8 +456,8 @@ const POS = { F: 'NA FRENTE', A: 'ATRÁS' };   // 05/12: sem escolha = ATRÁS
 const posDe = p => S.pos[idDe(p)] === 'F' ? 'F' : 'A';
 function pintaChave() {
   const on = !!(atual && S.gr[idDe(atual)]), ps = on ? posDe(atual) : null;
-  $('chave').hidden = true; $('chave').setAttribute('aria-pressed', on); $('selo').hidden = !on;   // 06/12: sem chave no Bipar; grandes são bipados na aba Grandes
-  const pg = $('posGr'); pg.hidden = !(modoGr && on);
+  $('chave').hidden = !atual || modoGr; $('chave').setAttribute('aria-pressed', on); $('selo').hidden = !on;   // 19/12: chave Grande de volta no Bipar (na aba Grandes todo bipado já é grande)
+  const pg = $('posGr'); pg.hidden = !on;   // 19/12: ligou Grande → escolhe FRENTE / ATRÁS ali mesmo
   if (on) pg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === ps));
   $('selo').textContent = ps ? 'GRANDE · ' + POS[ps] : 'GRANDE';
   $('res').classList.toggle('grande', on);
@@ -500,7 +500,7 @@ function monteFechado(p) {
 }
 const ensacar = p => { const m = monteFechado(p); return m == null ? null : { msg: 'Monte do ' + m + ' fechado · ENSACAR', voz: ', monte do ' + m + ' fechado, ensacar' }; };
 function mostrar(tipo, rot, num, cod, msg, end, p) {
-  atual = (tipo === 'ok' || tipo === 'grande') && p ? p : null;
+  atual = (tipo === 'ok' || tipo === 'grande' || tipo === 'dup') && p ? p : null;
   $('res').className = 'res ' + tipo; pintaChave();
   $('rRot').textContent = rot; $('rNum').textContent = num; $('rCod').textContent = cod; $('rMsg').textContent = msg; $('rEnd').textContent = end || '';
 }
@@ -534,7 +534,7 @@ function processar(txt, origem) {
     mostrar('volta', 'Voltou', String(p.seq), cod, 'Vai pra planilha de amanhã', p.end); bipe('ok'); falar('voltou, ' + p.seq); anotar(p.seq, 'dup'); render(); return;
   }
   const mt = monteAviso(p), noMonte = mt != null ? ', colocar pacote no monte do ' + mt : '';
-  if (S.bip[id]) { mostrar('dup', 'Sequência', String(p.seq), cod + extra(), 'Pacote já bipado' + (mt != null ? ' · monte do ' + mt : ''), p.end); bipe('dup'); falar('já bipado, ' + p.seq + noMonte); anotar(p.seq, 'dup'); return; }
+  if (S.bip[id]) { mostrar('dup', 'Sequência', String(p.seq), cod + extra(), 'Pacote já bipado' + (mt != null ? ' · monte do ' + mt : ''), p.end, p); bipe('dup'); falar('já bipado, ' + p.seq + noMonte); anotar(p.seq, 'dup'); return; }
   S.bip[id] = Date.now(); salvar();
   const ens = ensacar(p);
   mostrar('ok', 'Sequência', String(p.seq), cod + extra(), [mt != null ? 'Colocar no monte do ' + mt : origem === 'manual' ? 'Confirmado na mão' : '', ens ? ens.msg : ''].filter(Boolean).join(' · '), p.end, p);
