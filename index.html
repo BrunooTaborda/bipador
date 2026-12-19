@@ -475,7 +475,8 @@ const casaDe = e => {   // casa = rua + número (+ unidade apto/bloco/sobrado/ca
   const p = s.split(',');
   return { b: norm(p[0]) + '|' + norm(p[1] || ''), u: (s.match(/\b(apto?|apartamento|bloco|bl|sobrado|sob|casa)\.?\s*(\d+[a-z]?|[a-z])\b/gi) || []).map(t => norm(t).replace(/(\D)0+(?=\d)/, '$1')).sort().join('.') };
 };
-const mesmaCasa = (a, b) => !!a.b && a.b === b.b && (!a.u || !b.u || a.u === b.u);   // unidade só separa quando as duas têm e são diferentes
+const juntoSempre = c => /TOMEDESOUZA\|725$/.test(c.b);   // 19/12: Tomé de Souza 725 (condomínio, porteiro) = uma casa só, mesmo com casas 50, 62, 123…
+const mesmaCasa = (a, b) => !!a.b && a.b === b.b && (juntoSempre(a) || !a.u || !b.u || a.u === b.u);   // unidade só separa quando as duas têm e são diferentes
 /* 05/12: na nossa planilha a casa já vem decidida pela contagem: "1/4 PCT … 4/4 PCT" = mesma parada; "1 PCT" ou shopee sem contagem = sozinho.
    Assim "sobrado de esquina" e "sobrado 4" só ficam juntos se a planilha juntou (ex.: Rua Dois 15). Texto fora desse formato: compara rua + número. */
 const fracDe = e => { const m = String(e || '').match(/\b(\d+)\s*\/\s*(\d+)\s*PCT\b/i); return m ? +m[2] : 0; };
